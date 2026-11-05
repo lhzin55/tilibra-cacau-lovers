@@ -119,7 +119,7 @@ function MapGrid({ mix, seed, year }: { mix: Record<Cls, number>; seed: number; 
 }
 
 function Index() {
-  const [id, setId] = useState(CASES[0].id);
+  const [id, setId] = useState(CASES[0]!.id);
   const c = CASES.find((x) => x.id === id)!;
   const max = Math.max(...CLS.flatMap((k) => [c.y2018[k], c.y2025[k]]));
   const riskCls = c.risk === "Alto" ? "bg-destructive text-destructive-foreground" : c.risk === "Moderado" ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground";
