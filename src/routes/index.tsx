@@ -94,9 +94,9 @@ function grid(mix: Record<Cls, number>, seed: number, n = 24) {
   let k = 0;
   CLS.forEach((c) => {
     const count = Math.round((mix[c] / total) * cells);
-    for (let j = 0; j < count && k < cells; j++) out[scores[k++].i] = c;
+    for (let j = 0; j < count && k < cells; j++) out[scores[k++]!.i] = c;
   });
-  while (k < cells) out[scores[k++].i] = "forest";
+  while (k < cells) out[scores[k++]!.i] = "forest";
   return out;
 }
 
