@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+
+const SatMap = lazy(() => import("@/components/SatMap"));
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Território Vivo — Inteligência ambiental em Altamira (PA)" },
-      { name: "description", content: "Protótipo: como empresas como Tilibra e Cacau Lovers avaliam um território na Amazônia antes de comprar ou contratar fornecedores." },
-      { property: "og:title", content: "Território Vivo — Inteligência ambiental" },
-      { property: "og:description", content: "Comparação 2018–2025 com MapBiomas, Sentinel-2 e PRODES para due diligence territorial." },
+      { title: "Território Vivo — Verificação de áreas na Amazônia" },
+      { name: "description", content: "Verifique o estado atual e o histórico de uso da terra de uma área no Pará antes de comprar ou contratar." },
+      { property: "og:title", content: "Território Vivo — Verificação de áreas" },
+      { property: "og:description", content: "Estado atual, histórico 1985–2025 e registros de desmatamento de uma área." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -16,202 +18,220 @@ export const Route = createFileRoute("/")({
 });
 
 type Cls = "forest" | "pasture" | "crop" | "urban";
-type Case = {
-  id: string;
-  company: string;
-  sector: string;
-  question: string;
-  area: string;
-  totalHa: number;
-  y2018: Record<Cls, number>;
-  y2025: Record<Cls, number>;
-  prodesHa: number;
-  prodesPolys: number;
-  seed: number;
-  risk: "Baixo" | "Moderado" | "Alto";
-  analysis: string[];
-  next: string[];
-};
-
-const CASES: Case[] = [
-  {
-    id: "tilibra",
-    company: "Tilibra",
-    sector: "Papelaria · cadeia de papel e celulose",
-    question: "A área de um possível fornecedor de madeira/celulose teve conversão de floresta nativa nos últimos 7 anos?",
-    area: "Gleba candidata — Altamira (PA), ~6 km²",
-    totalHa: 600,
-    y2018: { forest: 470, pasture: 95, crop: 25, urban: 10 },
-    y2025: { forest: 330, pasture: 205, crop: 52, urban: 13 },
-    prodesHa: 112,
-    prodesPolys: 4,
-    seed: 7,
-    risk: "Alto",
-    analysis: [
-      "A vegetação nativa caiu de 470 ha para 330 ha (−30%), com a principal transição sendo floresta → pastagem.",
-      "4 polígonos do PRODES intersectam a área, somando 112 ha de supressão registrada entre 2019 e 2024.",
-      "Para uma cadeia de papel com compromisso de origem certificada (ex.: FSC), a área não atende ao critério de 'livre de conversão' no período.",
-    ],
-    next: ["Solicitar CAR e licenças ao fornecedor", "Excluir da lista até verificação de campo", "Priorizar plantios em áreas já abertas antes de 2008"],
-  },
-  {
-    id: "cacau",
-    company: "Cacau Lovers",
-    sector: "Chocolate · compra direta de cacau",
-    question: "As propriedades de cacau em Altamira que queremos contratar avançaram sobre floresta ou recuperaram áreas degradadas?",
-    area: "Propriedade de cacau — Altamira (PA), ~3 km²",
-    totalHa: 300,
-    y2018: { forest: 150, pasture: 120, crop: 25, urban: 5 },
-    y2025: { forest: 158, pasture: 62, crop: 75, urban: 5 },
-    prodesHa: 6,
-    prodesPolys: 1,
-    seed: 23,
-    risk: "Baixo",
-    analysis: [
-      "A vegetação nativa ficou estável (150 → 158 ha), e a pastagem caiu de 120 para 62 ha.",
-      "O cacau (agricultura/agrofloresta) cresceu de 25 para 75 ha, majoritariamente sobre antigas pastagens — padrão típico de sistemas agroflorestais.",
-      "Apenas 1 polígono PRODES (6 ha) toca a borda da área; recomenda-se confirmar se está dentro ou fora do limite da propriedade.",
-    ],
-    next: ["Validar o polígono PRODES de borda", "Usar o caso como evidência de cacau livre de desmatamento", "Monitorar anualmente com MapBiomas"],
-  },
-];
-
-const LABEL: Record<Cls, string> = { forest: "Vegetação nativa", pasture: "Pastagem", crop: "Agricultura / cacau", urban: "Área urbanizada" };
 const CLS: Cls[] = ["forest", "pasture", "crop", "urban"];
+const LABEL: Record<Cls, string> = { forest: "Vegetação nativa", pasture: "Pastagem", crop: "Agricultura", urban: "Urbanizada" };
 const BG: Record<Cls, string> = { forest: "bg-forest", pasture: "bg-pasture", crop: "bg-crop", urban: "bg-urban" };
 const FILL: Record<Cls, string> = { forest: "fill-forest", pasture: "fill-pasture", crop: "fill-crop", urban: "fill-urban" };
+const STROKE: Record<Cls, string> = { forest: "stroke-forest", pasture: "stroke-pasture", crop: "stroke-crop", urban: "stroke-urban" };
 
-// Deterministic pseudo land-cover grid that matches the class proportions
-function grid(mix: Record<Cls, number>, seed: number, n = 24) {
-  const total = CLS.reduce((a, c) => a + mix[c], 0);
+type Area = {
+  id: string;
+  name: string;
+  where: string;
+  totalHa: number;
+  coords: [number, number][];
+  // forest share at 1985 and 2025, crop share 2025, urban share 2025, year conversion accelerates
+  f0: number; f1: number; crop: number; urban: number; pivot: number;
+  prodes: { year: number; ha: number }[];
+  seed: number;
+};
+
+const box = (lat: number, lng: number, d: number): [number, number][] => [
+  [lat + d, lng - d * 1.3], [lat + d * 0.8, lng + d * 1.2], [lat - d, lng + d], [lat - d * 0.9, lng - d * 1.1],
+];
+
+const AREAS: Area[] = [
+  { id: "a1", name: "Gleba Transamazônica km 40", where: "Altamira (PA) · BR-230 oeste", totalHa: 620, coords: box(-3.33, -52.55, 0.012),
+    f0: 0.96, f1: 0.42, crop: 0.06, urban: 0.01, pivot: 2010, prodes: [{ year: 2019, ha: 38 }, { year: 2021, ha: 44 }, { year: 2024, ha: 31 }], seed: 3 },
+  { id: "a2", name: "Fazenda Rio Xingu", where: "Altamira (PA) · margem do Xingu", totalHa: 340, coords: box(-3.42, -52.18, 0.009),
+    f0: 0.9, f1: 0.82, crop: 0.08, urban: 0, pivot: 2005, prodes: [], seed: 11 },
+  { id: "a3", name: "Lote Vila Nova", where: "Altamira (PA) · vicinal sul", totalHa: 180, coords: box(-3.55, -52.4, 0.007),
+    f0: 0.88, f1: 0.55, crop: 0.18, urban: 0.04, pivot: 2017, prodes: [{ year: 2022, ha: 21 }], seed: 19 },
+];
+
+const YEARS = Array.from({ length: 41 }, (_, i) => 1985 + i);
+
+function mixAt(a: Area, y: number): Record<Cls, number> {
+  const t = 1 / (1 + Math.exp(-(y - a.pivot) / 4));
+  const t0 = 1 / (1 + Math.exp(-(1985 - a.pivot) / 4));
+  const t1 = 1 / (1 + Math.exp(-(2025 - a.pivot) / 4));
+  const p = (t - t0) / (t1 - t0);
+  const forest = a.f0 + (a.f1 - a.f0) * p;
+  const crop = a.crop * Math.max(0, (y - 2000) / 25);
+  const urban = a.urban * p;
+  const pasture = Math.max(0, 1 - forest - crop - urban);
+  const r = (v: number) => Math.round(v * a.totalHa);
+  return { forest: r(forest), pasture: r(pasture), crop: r(crop), urban: r(urban) };
+}
+
+function grid(mix: Record<Cls, number>, seed: number, n = 28) {
+  const total = CLS.reduce((s, c) => s + mix[c], 0) || 1;
   const cells = n * n;
-  const scores = Array.from({ length: cells }, (_, i) => {
+  const order = Array.from({ length: cells }, (_, i) => {
     const x = i % n, y = Math.floor(i / n);
-    const v = Math.sin(x * 0.45 + seed) + Math.cos(y * 0.38 + seed * 0.7) + Math.sin((x + y) * 0.21 + seed) * 0.8;
-    return { i, v };
-  }).sort((a, b) => b.v - a.v);
-  const out: Cls[] = new Array(cells);
+    return { i, v: Math.sin(x * 0.4 + seed) + Math.cos(y * 0.33 + seed * 0.7) + Math.sin((x + y) * 0.2 + seed) * 0.8 };
+  }).sort((a, b) => a.v - b.v);
+  const out: Cls[] = new Array(cells).fill("forest");
   let k = 0;
-  CLS.forEach((c) => {
+  (["urban", "crop", "pasture"] as Cls[]).forEach((c) => {
     const count = Math.round((mix[c] / total) * cells);
-    for (let j = 0; j < count && k < cells; j++) out[scores[k++]!.i] = c;
+    for (let j = 0; j < count && k < cells; j++) out[order[k++]!.i] = c;
   });
-  while (k < cells) out[scores[k++]!.i] = "forest";
   return out;
 }
 
-function MapGrid({ mix, seed, year }: { mix: Record<Cls, number>; seed: number; year: number }) {
-  const n = 24;
+function CoverGrid({ mix, seed }: { mix: Record<Cls, number>; seed: number }) {
+  const n = 28;
   const cells = useMemo(() => grid(mix, seed, n), [mix, seed]);
   return (
-    <figure className="overflow-hidden rounded-md border bg-card">
-      <svg viewBox={`0 0 ${n} ${n}`} className="block aspect-square w-full" shapeRendering="crispEdges">
-        {cells.map((c, i) => (
-          <rect key={i} x={i % n} y={Math.floor(i / n)} width={1} height={1} className={FILL[c]} />
-        ))}
-      </svg>
-      <figcaption className="flex justify-between px-3 py-2 text-xs text-muted-foreground">
-        <span className="font-display text-base text-foreground">{year}</span>
-        <span>MapBiomas Col. 11 · 30 m (simulado)</span>
-      </figcaption>
-    </figure>
+    <svg viewBox={`0 0 ${n} ${n}`} className="block aspect-square w-full rounded-md" shapeRendering="crispEdges">
+      {cells.map((c, i) => <rect key={i} x={i % n} y={Math.floor(i / n)} width={1} height={1} className={FILL[c]} />)}
+    </svg>
+  );
+}
+
+function History({ area, from, to, cursor }: { area: Area; from: number; to: number; cursor: number }) {
+  const W = 600, H = 180;
+  const x = (y: number) => ((y - 1985) / 40) * W;
+  const yv = (v: number) => H - (v / area.totalHa) * H;
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 20}`} className="w-full">
+      <rect x={x(from)} y={0} width={x(to) - x(from)} height={H} className="fill-muted" />
+      {CLS.map((c) => (
+        <polyline key={c} fill="none" strokeWidth={2.5} className={STROKE[c]}
+          points={YEARS.map((y) => `${x(y)},${yv(mixAt(area, y)[c])}`).join(" ")} />
+      ))}
+      {area.prodes.map((p) => <circle key={p.year} cx={x(p.year)} cy={H - 6} r={5} className="fill-destructive" />)}
+      <line x1={x(cursor)} x2={x(cursor)} y1={0} y2={H} className="stroke-foreground" strokeDasharray="3 3" />
+      {[1985, 1995, 2005, 2015, 2025].map((y) => (
+        <text key={y} x={x(y)} y={H + 16} textAnchor={y === 2025 ? "end" : y === 1985 ? "start" : "middle"} className="fill-muted-foreground text-[11px]">{y}</text>
+      ))}
+    </svg>
   );
 }
 
 function Index() {
-  const [id, setId] = useState(CASES[0]!.id);
-  const c = CASES.find((x) => x.id === id)!;
-  const max = Math.max(...CLS.flatMap((k) => [c.y2018[k], c.y2025[k]]));
-  const riskCls = c.risk === "Alto" ? "bg-destructive text-destructive-foreground" : c.risk === "Moderado" ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground";
+  const [areaId, setAreaId] = useState(AREAS[0]!.id);
+  const [from, setFrom] = useState(2018);
+  const [to, setTo] = useState(2025);
+  const [cursor, setCursor] = useState(2025);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const area = AREAS.find((a) => a.id === areaId)!;
+  const a = mixAt(area, from), b = mixAt(area, to), now = mixAt(area, cursor);
+  const prodesIn = area.prodes.filter((p) => p.year >= from && p.year <= to);
+  const prodesHa = prodesIn.reduce((s, p) => s + p.ha, 0);
+  const lossPct = a.forest ? ((b.forest - a.forest) / a.forest) * 100 : 0;
+  const status = lossPct <= -15 || prodesHa > 30 ? "Alto" : lossPct <= -5 || prodesHa > 0 ? "Moderado" : "Baixo";
+  const statusCls = status === "Alto" ? "bg-destructive text-destructive-foreground" : status === "Moderado" ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground";
+
+  const findings = [
+    `Vegetação nativa passou de ${a.forest} ha (${from}) para ${b.forest} ha (${to}), variação de ${lossPct.toFixed(1)}%.`,
+    `Pastagem: ${a.pasture} → ${b.pasture} ha. Agricultura: ${a.crop} → ${b.crop} ha.`,
+    prodesIn.length
+      ? `${prodesIn.length} registro(s) PRODES/INPE no período, somando ${prodesHa} ha de supressão (${prodesIn.map((p) => p.year).join(", ")}).`
+      : "Nenhum registro PRODES/INPE de supressão dentro da área no período.",
+    b.pasture > a.pasture && b.forest < a.forest ? "Principal transição observada: vegetação nativa → pastagem." : "Sem conversão relevante de vegetação nativa no período.",
+  ];
 
   return (
-    <main className="min-h-screen">
-      <header className="border-b bg-primary text-primary-foreground">
-        <div className="mx-auto max-w-6xl px-6 py-10">
-          <p className="text-xs uppercase tracking-[0.2em] opacity-80">Protótipo · Piloto Altamira, Pará</p>
-          <h1 className="mt-3 max-w-3xl text-4xl md:text-5xl">Território Vivo</h1>
-          <p className="mt-3 max-w-2xl opacity-90">
-            Antes de comprar uma área ou fechar com um fornecedor, veja como o território mudou entre 2018 e 2025 — com satélite, mapas de cobertura e registros oficiais.
-          </p>
-        </div>
+    <main className="flex min-h-screen flex-col">
+      <header className="flex items-center justify-between border-b bg-primary px-5 py-3 text-primary-foreground">
+        <div className="font-display text-xl">Território Vivo</div>
+        <div className="text-xs opacity-80">Piloto · Altamira, Pará</div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
-        <p className="mb-3 text-sm text-muted-foreground">Escolha um exemplo de empresa:</p>
-        <div className="grid gap-3 md:grid-cols-2">
-          {CASES.map((x) => (
-            <button
-              key={x.id}
-              onClick={() => setId(x.id)}
-              className={`rounded-md border p-5 text-left transition ${x.id === id ? "border-primary bg-card ring-2 ring-primary" : "bg-card/50 hover:bg-card"}`}
-            >
-              <div className="font-display text-2xl">{x.company}</div>
-              <div className="text-sm text-muted-foreground">{x.sector}</div>
-              <p className="mt-3 text-sm">“{x.question}”</p>
-            </button>
-          ))}
-        </div>
-
-        <section className="mt-10 flex flex-wrap items-end justify-between gap-4">
+      <div className="grid flex-1 lg:grid-cols-[300px_1fr]">
+        <aside className="space-y-6 border-r bg-card p-5">
           <div>
-            <h2 className="text-3xl">{c.company}: {c.area}</h2>
-            <p className="text-sm text-muted-foreground">{c.totalHa} ha analisados · período 2018–2025</p>
+            <h2 className="text-lg">Área a verificar</h2>
+            <div className="mt-2 space-y-2">
+              {AREAS.map((x) => (
+                <button key={x.id} onClick={() => setAreaId(x.id)}
+                  className={`w-full rounded-md border p-3 text-left text-sm transition ${x.id === areaId ? "border-primary ring-2 ring-primary" : "hover:bg-muted"}`}>
+                  <div className="font-medium">{x.name}</div>
+                  <div className="text-xs text-muted-foreground">{x.where} · {x.totalHa} ha</div>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Também é possível clicar no polígono no mapa.</p>
           </div>
-          <span className={`rounded-full px-4 py-1.5 text-sm font-medium ${riskCls}`}>Atenção socioambiental: {c.risk}</span>
-        </section>
 
-        <section className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr_1.1fr]">
-          <MapGrid mix={c.y2018} seed={c.seed} year={2018} />
-          <MapGrid mix={c.y2025} seed={c.seed} year={2025} />
-          <div className="rounded-md border bg-card p-5">
-            <h3 className="text-xl">Cobertura da terra (ha)</h3>
-            <div className="mt-4 space-y-4">
-              {CLS.map((k) => {
-                const d = c.y2025[k] - c.y2018[k];
-                return (
-                  <div key={k}>
-                    <div className="flex justify-between text-sm">
-                      <span className="flex items-center gap-2"><i className={`inline-block h-3 w-3 rounded-sm ${BG[k]}`} />{LABEL[k]}</span>
-                      <span className={d < 0 ? "text-destructive" : "text-muted-foreground"}>{d > 0 ? "+" : ""}{d} ha</span>
-                    </div>
-                    <div className="mt-1 space-y-1">
-                      <div className={`h-2 rounded-sm opacity-50 ${BG[k]}`} style={{ width: `${(c.y2018[k] / max) * 100}%` }} />
-                      <div className={`h-2 rounded-sm ${BG[k]}`} style={{ width: `${(c.y2025[k] / max) * 100}%` }} />
-                    </div>
+          <div>
+            <h2 className="text-lg">Período de comparação</h2>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+              {[["De", from, setFrom], ["Até", to, setTo]].map(([l, v, set]) => (
+                <label key={l as string} className="space-y-1">
+                  <span className="text-xs text-muted-foreground">{l as string}</span>
+                  <select value={v as number} onChange={(e) => (set as (n: number) => void)(+e.target.value)}
+                    className="w-full rounded-md border bg-background px-2 py-1.5">
+                    {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-md border p-4">
+            <div className="text-xs text-muted-foreground">Nível de atenção</div>
+            <span className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-medium ${statusCls}`}>{status}</span>
+            <p className="mt-2 text-xs text-muted-foreground">Indicador descritivo. Não declara legalidade.</p>
+          </div>
+        </aside>
+
+        <section className="space-y-5 p-5">
+          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+            <div className="overflow-hidden rounded-md border">
+              <div className="border-b bg-card px-4 py-2 text-sm">Imagem de satélite atual · {area.name}</div>
+              <div className="h-[380px]">
+                {mounted && (
+                  <Suspense fallback={<div className="h-full bg-muted" />}>
+                    <SatMap polygons={AREAS.map((x) => ({ id: x.id, coords: x.coords }))} selected={areaId} onSelect={setAreaId} />
+                  </Suspense>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-md border bg-card p-4">
+              <div className="flex items-baseline justify-between">
+                <h3 className="text-lg">Cobertura em {cursor}</h3>
+                <span className="text-xs text-muted-foreground">MapBiomas 30 m</span>
+              </div>
+              <div className="mt-3"><CoverGrid mix={now} seed={area.seed} /></div>
+              <input type="range" min={1985} max={2025} value={cursor} onChange={(e) => setCursor(+e.target.value)} className="mt-3 w-full accent-primary" />
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                {CLS.map((c) => (
+                  <div key={c} className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-sm ${BG[c]}`} />{LABEL[c]}</span>
+                    <span className="tabular-nums">{now[c]} ha</span>
                   </div>
-                );
-              })}
-            </div>
-            <p className="mt-4 text-xs text-muted-foreground">Barra clara = 2018 · barra cheia = 2025</p>
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-4">
-              <div><div className="font-display text-3xl">{c.prodesPolys}</div><div className="text-xs text-muted-foreground">polígonos PRODES</div></div>
-              <div><div className="font-display text-3xl">{c.prodesHa} ha</div><div className="text-xs text-muted-foreground">supressão registrada</div></div>
+                ))}
+              </div>
             </div>
           </div>
-        </section>
 
-        <section className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-          <div className="rounded-md border bg-card p-6">
-            <h3 className="text-xl">Análise inteligente</h3>
-            <ul className="mt-3 space-y-3">
-              {c.analysis.map((a) => <li key={a} className="border-l-2 border-accent pl-3">{a}</li>)}
-            </ul>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Esta análise descreve mudanças de cobertura. Não declara legalidade ou ilegalidade.
-            </p>
-          </div>
-          <div className="rounded-md border bg-secondary p-6">
-            <h3 className="text-xl">Próximos passos sugeridos</h3>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
-              {c.next.map((n) => <li key={n}>{n}</li>)}
-            </ol>
-          </div>
-        </section>
+          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+            <div className="rounded-md border bg-card p-4">
+              <div className="flex items-baseline justify-between">
+                <h3 className="text-lg">Histórico 1985–2025</h3>
+                <span className="text-xs text-muted-foreground">faixa cinza = período escolhido · ● PRODES</span>
+              </div>
+              <div className="mt-3"><History area={area} from={from} to={to} cursor={cursor} /></div>
+            </div>
 
-        <footer className="mt-10 border-t pt-6 text-xs text-muted-foreground">
-          Fontes previstas: MapBiomas Coleção 11 · Sentinel-2 (COPERNICUS/S2_SR_HARMONIZED) · INPE/TerraBrasilis PRODES · MapBiomas Alerta.
-          Valores e mapas deste protótipo são fictícios e ilustrativos; os casos de Tilibra e Cacau Lovers são exemplos hipotéticos.
-        </footer>
+            <div className="rounded-md border bg-card p-4">
+              <h3 className="text-lg">Análise {from}–{to}</h3>
+              <ul className="mt-2 space-y-2 text-sm">
+                {findings.map((f) => <li key={f} className="border-l-2 border-accent pl-3">{f}</li>)}
+              </ul>
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Protótipo: imagem de satélite real (Esri); cobertura, histórico e registros PRODES são simulados até a integração com MapBiomas, Sentinel-2 e INPE/TerraBrasilis.
+          </p>
+        </section>
       </div>
     </main>
   );
