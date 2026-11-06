@@ -1,4 +1,4 @@
-// Modelo de domínio do Território Vivo.
+// Modelo de domínio do Forest Trace AI.
 // Todo dado carrega a fonte (sourceIds) e o status da fonte ("simulated" | "real"),
 // para que a interface nunca apresente dado simulado como fato.
 
