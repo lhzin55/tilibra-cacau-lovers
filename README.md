@@ -92,6 +92,15 @@ O controle de ano do mapa carrega **imagem de satélite real daquela época**, n
 
 **Verificar na sua máquina** (Node 22+): `npm run check:imagery` baixa um tile real da área em 1985, 1993, 2005, 2013, 2014, 2019 e 2025 e mostra ✓ ou ✗ por ano. Para testar anos específicos: `npm run check:imagery -- 1990,2000`.
 
+
+### Parecer imediato e exportação em PDF
+
+- A aba **Parecer Integrado** já abre com uma prévia por regras (sem IA), preparada para as quatro áreas do cenário padrão e recalculada imediatamente para outros períodos e usos.
+- **Aprimorar com IA** consulta o provedor somente quando solicitado; a prévia continua visível durante a espera e em falhas da IA.
+- Pareceres da IA obtidos com sucesso são reutilizados durante a sessão para a mesma área, período e uso, evitando requisições repetidas.
+- **Exportar PDF** usa a impressão nativa do navegador. Em **Destino**, selecione **Salvar como PDF** para baixar um documento A4 com resumo, achados, recomendações e limitações.
+- O relatório conserva os avisos sobre dados fictícios e não substitui verificações oficiais.
+
 ## 🏗️ Arquitetura e Tecnologias
 
 - **Frontend & Fullstack Framework:** [TanStack Start](https://tanstack.com/start) + [React 19](https://react.dev/) + [Vite](https://vitejs.dev/)
