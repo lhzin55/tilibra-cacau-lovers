@@ -205,6 +205,8 @@ function Index() {
 
   // Estado da Análise com IA
   const [aiLoading, setAiLoading] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [aiReport, setAiReport] = useState<{ key: string; result: AnalysisResult } | null>(null);
   // Reaproveita somente pareceres generativos bem-sucedidos, pela combinação de parâmetros.
   const [aiCache] = useState(() => new Map<string, AnalysisResult>());
@@ -325,9 +327,30 @@ function Index() {
     }
   };
 
-  const handleExportPdf = () => {
-    // O navegador oferece "Salvar como PDF" sem depender de serviços ou chaves.
-    window.print();
+  const handleExportPdf = async () => {
+    if (pdfBusy) return;
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      // Carrega o gerador apenas quando solicitado pelo usuário.
+      const { downloadReportPdf } = await import("@/lib/report-pdf");
+      downloadReportPdf({
+        areaName: area.name,
+        areaLocation: area.where,
+        areaHa: area.totalHa,
+        from: validFrom,
+        to: validTo,
+        intendedUse: INTENDED_USE_LABEL[intendedUse],
+        classification: LEVEL_LABEL[evaluation.level],
+        forestVariation: lossPct,
+        report: visibleReport,
+      });
+    } catch (error) {
+      console.error("Erro ao exportar PDF:", error);
+      setPdfError("Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const statusCls =
@@ -899,7 +922,7 @@ function Index() {
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
-                ✦ Parecer Integrado {aiResult ? "(IA gerado)" : "(prévia pronta)"}
+                Relatório
               </button>
             </div>
 
@@ -1146,9 +1169,10 @@ function Index() {
                     </span>
                     <button
                       onClick={handleExportPdf}
-                      className="rounded-md border border-primary px-3 py-1.5 font-semibold text-primary hover:bg-primary/10"
+                      disabled={pdfBusy}
+                      className="rounded-md border border-primary px-3 py-1.5 font-semibold text-primary hover:bg-primary/10 disabled:opacity-60"
                     >
-                      Exportar PDF
+                      {pdfBusy ? "Gerando PDF..." : "Exportar PDF"}
                     </button>
                     <button
                       onClick={handleRunAiAnalysis}
@@ -1163,6 +1187,12 @@ function Index() {
                     </button>
                   </div>
                 </div>
+
+                {pdfError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {pdfError}
+                  </p>
+                )}
 
                 {aiLoading && (
                   <p
@@ -1256,72 +1286,6 @@ function Index() {
           </footer>
         </section>
       </div>
-      <section className="report-print-only" aria-label="Relatório para exportação em PDF">
-        <header className="report-print-header">
-          <h1>Território Vivo</h1>
-          <h2>Parecer preliminar de due diligence territorial e ambiental</h2>
-          <p>Emitido em {new Date().toLocaleDateString("pt-BR")} · Documento de demonstração</p>
-        </header>
-        <div className="report-print-meta">
-          <p>
-            <strong>Área:</strong> {area.name} — {area.where} ({area.totalHa} ha)
-          </p>
-          <p>
-            <strong>Período:</strong> {validFrom}–{validTo} · <strong>Uso:</strong>{" "}
-            {INTENDED_USE_LABEL[intendedUse]}
-          </p>
-          <p>
-            <strong>Origem:</strong>{" "}
-            {visibleReport.provider === "regras"
-              ? "Regras determinísticas (sem IA)"
-              : visibleReport.provider === "azure"
-                ? "IA Azure AI Foundry"
-                : "IA OpenAI"}
-          </p>
-          <p>
-            <strong>Classificação:</strong> {LEVEL_LABEL[evaluation.level]} ·{" "}
-            <strong>Variação florestal simulada:</strong> {lossPct.toFixed(1)}%
-          </p>
-        </div>
-        <h3>Resumo da avaliação</h3>
-        <p>{visibleReport.analysis.summary}</p>
-        <h3>Interpretação, evidências e hipóteses</h3>
-        {visibleReport.analysis.findings.length === 0 ? (
-          <p>Nenhum apontamento nas fontes fornecidas. Isso não comprova regularidade.</p>
-        ) : (
-          <ul>
-            {visibleReport.analysis.findings.map((f, i) => (
-              <li key={i}>
-                <strong>{f.type === "fato" ? "Registro" : "Hipótese"}:</strong> {f.text}{" "}
-                <small>(Fontes informadas: {f.sourceIds.join(", ") || "não informadas"})</small>
-              </li>
-            ))}
-          </ul>
-        )}
-        {visibleReport.analysis.positives.length > 0 && (
-          <>
-            <h3>Pontos positivos declarados</h3>
-            <ul>
-              {visibleReport.analysis.positives.map((p, i) => (
-                <li key={i}>{p.text}</li>
-              ))}
-            </ul>
-          </>
-        )}
-        <h3>Próximos passos recomendados</h3>
-        <ul>
-          {visibleReport.analysis.nextSteps.map((step, i) => (
-            <li key={i}>{step}</li>
-          ))}
-        </ul>
-        <h3>Limitações e transparência</h3>
-        <p>{visibleReport.analysis.limitations}</p>
-        <p className="report-print-warning">
-          DEMONSTRAÇÃO: os registros cadastrais e a série histórica de cobertura são simulados. O
-          parecer não constitui atestado de regularidade, diagnóstico ambiental ou prova documental.
-          Verifique fontes oficiais antes de utilizar os resultados para decisões reais.
-        </p>
-      </section>
     </main>
   );
 }
