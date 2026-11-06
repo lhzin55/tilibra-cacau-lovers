@@ -19,13 +19,13 @@ const SatMap = lazy(() => import("@/components/SatMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Território Vivo — Due Diligence e Inteligência Territorial na Amazônia" },
+      { title: "Forest Trace IA — Due Diligence e Inteligência Territorial na Amazônia" },
       {
         name: "description",
         content:
           "Cruzamento de dados ambientais, histórico de posse, detecção de riscos e inteligência artificial para verificação de áreas na Amazônia.",
       },
-      { property: "og:title", content: "Território Vivo — Inteligência Territorial" },
+      { property: "og:title", content: "Forest Trace IA — Inteligência Territorial" },
       {
         property: "og:description",
         content:
@@ -385,7 +385,7 @@ function Index() {
       {/* Header Preservado e Enriquecido */}
       <header className="flex flex-wrap items-center justify-between border-b bg-primary px-5 py-3 text-primary-foreground shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="font-display text-xl font-bold tracking-tight">Território Vivo</div>
+          <div className="font-display text-xl font-bold tracking-tight">Forest Trace IA</div>
           <span className="rounded bg-primary-foreground/15 px-2 py-0.5 text-xs font-medium">
             Due Diligence & Inteligência Territorial
           </span>
@@ -1277,7 +1277,7 @@ function Index() {
           {/* Rodapé Honesto de Fontes */}
           <footer className="pt-2 text-[11px] text-muted-foreground border-t space-y-1">
             <p>
-              <strong>Território Vivo (MVP Hackathon ONU):</strong> As imagens de satélite são reais
+              <strong>Forest Trace IA (MVP Hackathon ONU):</strong> As imagens de satélite são reais
               e mudam com o ano (Esri World Imagery Wayback a partir de 2014; Landsat/USGS via
               Microsoft Planetary Computer antes disso). As séries temporais de cobertura e os
               registros cadastrais (CAR, PRODES, IBAMA, MTE, SIGEF) são demonstrativos até a conexão

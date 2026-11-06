@@ -17,6 +17,6 @@ if (!existsSync(entry)) {
   process.exit(1);
 }
 console.log(
-  `Território Vivo em http://localhost:${process.env.PORT} (rede local: porta ${process.env.PORT})`,
+  `Forest Trace IA em http://localhost:${process.env.PORT} (rede local: porta ${process.env.PORT})`,
 );
 await import(pathToFileURL(entry).href);

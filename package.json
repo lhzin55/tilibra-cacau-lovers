@@ -1,7 +1,7 @@
 {
-  "name": "territorio-vivo",
+  "name": "forest-trace-ia",
   "version": "0.2.0",
-  "description": "Território Vivo — verificação do histórico ambiental e de posse de áreas na Amazônia antes de comprar ou contratar",
+  "description": "Forest Trace IA — verificação do histórico ambiental e de posse de áreas na Amazônia antes de comprar ou contratar",
   "private": true,
   "sideEffects": false,
   "type": "module",

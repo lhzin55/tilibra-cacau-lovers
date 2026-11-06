@@ -6,7 +6,7 @@ import { forestChangePct, mixAt } from "@/lib/simulation";
 import type { Area, Confidence, Evaluation, IntendedUse, SourceId } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
-// Camada de IA do Território Vivo (Suporte a Microsoft Azure AI Foundry & OpenAI).
+// Camada de IA do Forest Trace IA (Suporte a Microsoft Azure AI Foundry & OpenAI).
 //
 // A IA NÃO decide o nível de alerta (isso é do motor de regras determinístico).
 // Ela interpreta e relaciona os fatos já levantados: explica os riscos em
