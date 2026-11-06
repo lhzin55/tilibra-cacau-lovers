@@ -1,0 +1,52 @@
+name: Verificar projeto
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualidade:
+    name: TypeScript, lint, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+      - name: Preparar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependencias do projeto
+        run: npm ci
+      - name: Verificar TypeScript
+        run: npm run typecheck
+      - name: Verificar ESLint
+        run: npm run lint
+      - name: Executar testes automatizados
+        run: npm run test
+      - name: Compilar para producao
+        run: npm run build
+
+  imagens-reais:
+    name: Verificar imagens reais 2010 e 2022
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+      - name: Preparar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Consultar cenas e baixar tiles reais
+        run: npm run check:imagery -- 2010,2022
