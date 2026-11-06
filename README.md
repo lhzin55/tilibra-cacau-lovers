@@ -79,10 +79,10 @@ npm start
 
 O controle de ano do mapa carrega **imagem de satélite real daquela época**, não uma simulação:
 
-| Anos | Fonte | Resolução |
-|---|---|---|
-| 2014–2025 | Esri World Imagery Wayback (arquivo datado do mosaico) | varia por local (0,3 m a 15 m) |
-| 1985–2013 | Landsat 4/5/7/8 (USGS/NASA) via Microsoft Planetary Computer, mosaico das cenas menos nubladas do ano | 30 m |
+| Anos      | Fonte                                                                                                 | Resolução                      |
+| --------- | ----------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 2014–2025 | Esri World Imagery Wayback (arquivo datado do mosaico)                                                | varia por local (0,3 m a 15 m) |
+| 1985–2013 | Landsat 4/5/7/8 (USGS/NASA) via Microsoft Planetary Computer, mosaico das cenas menos nubladas do ano | 30 m                           |
 
 - Nos anos a partir de 2014 há um seletor **Alta resolução (Esri) / Landsat 30 m**; o Landsat permite comparar 1993 e 2025 com o mesmo tipo de sensor.
 - A legenda do mapa mostra a fonte e a data da cena. Se não houver imagem para o ano (ou faltar internet), o mapa **avisa** e não mostra outra época no lugar.
@@ -91,7 +91,6 @@ O controle de ano do mapa carrega **imagem de satélite real daquela época**, n
 - Requer internet. Em uma rede Wi-Fi isolada (sem saída para a internet) o mapa não carrega; para demonstração offline, deixe a página aberta com o ano desejado já carregado ou use um hotspot com internet.
 
 **Verificar na sua máquina** (Node 22+): `npm run check:imagery` baixa um tile real da área em 1985, 1993, 2005, 2013, 2014, 2019 e 2025 e mostra ✓ ou ✗ por ano. Para testar anos específicos: `npm run check:imagery -- 1990,2000`.
-
 
 ### Parecer imediato e exportação em PDF
 

@@ -85,10 +85,7 @@ export function createReportPdf(input: ReportPdfInput): jsPDF {
     doc.setFont("helvetica", opts.bold ? "bold" : "normal");
     doc.setFontSize(size);
     doc.setTextColor(...(opts.color ?? DARK));
-    const lines = doc.splitTextToSize(
-      safePdfText(text),
-      contentWidth - indent,
-    ) as string[];
+    const lines = doc.splitTextToSize(safePdfText(text), contentWidth - indent) as string[];
     for (const line of lines) {
       ensureRoom(LINE_HEIGHT + 1);
       doc.text(line, MARGIN + indent, y);
@@ -118,10 +115,7 @@ export function createReportPdf(input: ReportPdfInput): jsPDF {
     items.forEach((item, index) => {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9.7);
-      const lines = doc.splitTextToSize(
-        safePdfText(item),
-        contentWidth - 8,
-      ) as string[];
+      const lines = doc.splitTextToSize(safePdfText(item), contentWidth - 8) as string[];
       ensureRoom(Math.min(lines.length * LINE_HEIGHT + 4, 17));
       doc.setTextColor(...GREEN);
       doc.setFont("helvetica", "bold");
@@ -170,8 +164,8 @@ export function createReportPdf(input: ReportPdfInput): jsPDF {
   ];
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.3);
-  const metadataLines = metadata.flatMap((line) =>
-    doc.splitTextToSize(safePdfText(line), contentWidth - 14) as string[],
+  const metadataLines = metadata.flatMap(
+    (line) => doc.splitTextToSize(safePdfText(line), contentWidth - 14) as string[],
   );
   const metadataHeight = 11 + metadataLines.length * LINE_HEIGHT;
   ensureRoom(metadataHeight + 2);
