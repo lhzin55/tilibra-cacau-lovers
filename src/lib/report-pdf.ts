@@ -29,7 +29,7 @@ const LINE_HEIGHT = 5.1;
  * Unicode das respostas da IA. Normalizamos só os símbolos incompatíveis.
  */
 export function safePdfText(value: string): string {
-  return value
+  const normalized = value
     .replace(/\r\n?/g, "\n")
     .replace(/[\u2010-\u2015\u2212]/g, "-")
     .replace(/[\u2018\u2019]/g, "'")
@@ -38,9 +38,9 @@ export function safePdfText(value: string): string {
     .replace(/\u2248/g, "aproximadamente ")
     .replace(/\u2022/g, "-")
     .replace(/\u00a0/g, " ")
-    .replace(/[\u200b-\u200d\ufeff]/g, "")
-    // eslint-disable-next-line no-control-regex
-    .replace(/[^\x09\x0a\x20-\x7e\xa0-\xff]/g, "");
+    .replace(/[\\u200b-\\u200d\\ufeff]/g, "");
+  // eslint-disable-next-line no-control-regex
+  return normalized.replace(/[^\\x09\\x0a\\x20-\\x7e\\xa0-\\xff]/g, "");
 }
 
 /** Cria um PDF real, sem os cabeçalhos e rodapés automáticos do navegador. */
