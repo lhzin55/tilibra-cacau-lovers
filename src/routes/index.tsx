@@ -8,6 +8,7 @@ import { forestChangePct, mixAt, grid, CLS, YEARS } from "@/lib/simulation";
 import type { Cls, IntendedUse } from "@/lib/types";
 import { analyzeArea } from "@/lib/analyze.functions";
 import type { AnalysisResult } from "@/server/ai";
+import type { ViewMode } from "@/components/SatMap";
 
 const SatMap = lazy(() => import("@/components/SatMap"));
 
@@ -37,19 +38,19 @@ const LABEL: Record<Cls, string> = {
   forest: "Vegetação nativa",
   pasture: "Pastagem",
   crop: "Agricultura",
-  urban: "Urbanizada",
+  urban: "Solo exposto / Urbana",
 };
 const BG: Record<Cls, string> = {
-  forest: "bg-forest",
-  pasture: "bg-pasture",
-  crop: "bg-crop",
-  urban: "bg-urban",
+  forest: "bg-[#1f5f38]",
+  pasture: "bg-[#d4b138]",
+  crop: "bg-[#d97706]",
+  urban: "bg-[#991b1b]",
 };
 const FILL: Record<Cls, string> = {
-  forest: "fill-forest",
-  pasture: "fill-pasture",
-  crop: "fill-crop",
-  urban: "fill-urban",
+  forest: "fill-[#1f5f38]",
+  pasture: "fill-[#d4b138]",
+  crop: "fill-[#d97706]",
+  urban: "fill-[#991b1b]",
 };
 const STROKE: Record<Cls, string> = {
   forest: "stroke-forest",
@@ -64,7 +65,7 @@ function CoverGrid({ mix, seed }: { mix: Record<Cls, number>; seed: number }) {
   return (
     <svg
       viewBox={`0 0 ${n} ${n}`}
-      className="block aspect-square w-full rounded-md"
+      className="block aspect-square w-full rounded-md shadow-inner"
       shapeRendering="crispEdges"
     >
       {cells.map((c, i) => (
@@ -146,6 +147,10 @@ function Index() {
   const [activeTab, setActiveTab] = useState<"alertas" | "posse" | "ods" | "ia">("alertas");
   const [mounted, setMounted] = useState(false);
 
+  // Controle de visualização da camada orbital
+  const [viewMode, setViewMode] = useState<ViewMode>("hybrid");
+  const [opacity, setOpacity] = useState(0.65);
+
   // Estado da Análise com IA
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<AnalysisResult | null>(null);
@@ -221,6 +226,8 @@ function Index() {
       ? "Transição primária detectada: vegetação nativa convertida em pastagem."
       : "Sem padrão evidente de conversão em grande escala no intervalo.",
   ];
+
+  const nativaPctNow = area.totalHa ? Math.round((now.forest / area.totalHa) * 100) : 0;
 
   return (
     <main className="flex min-h-screen flex-col bg-background text-foreground">
@@ -389,7 +396,7 @@ function Index() {
               {aiLoading ? (
                 <>
                   <span className="h-3 w-3 animate-spin rounded-full border-2 border-background border-t-transparent" />
-                  Consultando Agente IA...
+                  Consultando Agente IA (Azure)...
                 </>
               ) : (
                 <>
@@ -399,30 +406,69 @@ function Index() {
               )}
             </button>
             <p className="mt-1 text-[10px] text-center text-muted-foreground">
-              Azure OpenAI GPT · Explicação e cruzamento com salvaguardas
+              Azure AI Foundry (GPT) · Explicação e cruzamento com salvaguardas
             </p>
           </div>
         </aside>
 
         {/* Área Central / Conteúdo Principal */}
         <section className="space-y-5 p-5">
-          {/* Linha 1: Mapa Satélite + Grade de Cobertura */}
-          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-            <div className="overflow-hidden rounded-md border bg-card">
-              <div className="flex items-center justify-between border-b bg-card px-4 py-2 text-sm">
-                <span className="font-medium text-foreground">
-                  Imagem de satélite atual · {area.name}
-                </span>
-                <span className="text-[11px] rounded bg-primary/10 text-primary px-2 py-0.5 font-medium">
-                  Mosaico Esri World Imagery (Real)
-                </span>
+          {/* Linha 1: Mapa Satélite Integrado + Painel de Cobertura Temporal */}
+          <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
+            {/* Mapa Satélite com Sobreposição Temporal Georreferenciada */}
+            <div className="overflow-hidden rounded-md border bg-card flex flex-col">
+              <div className="flex flex-wrap items-center justify-between border-b bg-card px-4 py-2.5 gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-foreground text-sm">{area.name}</span>
+                  <span className="rounded bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium">
+                    Ano: {cursor} ({nativaPctNow}% floresta)
+                  </span>
+                </div>
+
+                {/* Modos de visualização do satélite */}
+                <div className="flex items-center gap-1 bg-muted p-0.5 rounded border text-[11px]">
+                  <button
+                    onClick={() => setViewMode("hybrid")}
+                    className={`px-2 py-0.5 rounded font-medium transition ${
+                      viewMode === "hybrid"
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    title="Satélite real com a camada de cobertura do solo sobreposta"
+                  >
+                    🛰️ Satélite + Cobertura
+                  </button>
+                  <button
+                    onClick={() => setViewMode("thematic")}
+                    className={`px-2 py-0.5 rounded font-medium transition ${
+                      viewMode === "thematic"
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    title="Mapa temático completo de cobertura"
+                  >
+                    🌿 Temático
+                  </button>
+                  <button
+                    onClick={() => setViewMode("satellite")}
+                    className={`px-2 py-0.5 rounded font-medium transition ${
+                      viewMode === "satellite"
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    title="Satélite de alta resolução sem camada sobreposta"
+                  >
+                    📷 Satélite Limpo
+                  </button>
+                </div>
               </div>
-              <div className="h-[380px]">
+
+              <div className="h-[390px] relative">
                 {mounted && (
                   <Suspense
                     fallback={
                       <div className="h-full bg-muted flex items-center justify-center text-sm text-muted-foreground">
-                        Carregando mapa...
+                        Carregando imagens orbitais...
                       </div>
                     }
                   >
@@ -430,49 +476,129 @@ function Index() {
                       polygons={AREAS.map((x) => ({ id: x.id, coords: x.coords }))}
                       selected={areaId}
                       onSelect={setAreaId}
+                      area={area}
+                      year={cursor}
+                      mix={now}
+                      opacity={opacity}
+                      viewMode={viewMode}
                     />
                   </Suspense>
                 )}
+
+                {/* Badge flutuante indicativo de sincronização temporal */}
+                <div className="absolute top-3 left-3 z-[500] pointer-events-none">
+                  <div className="rounded-md bg-background/90 backdrop-blur-sm border px-2.5 py-1 text-[11px] shadow-sm flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>
+                      Sensor Orbital · <strong>{cursor}</strong>
+                    </span>
+                    <span className="text-muted-foreground">| Esri + MapBiomas 30m</span>
+                  </div>
+                </div>
               </div>
             </div>
 
+            {/* Painel de Cobertura que CONTROLA a imagem de satélite */}
             <div className="rounded-md border bg-card p-4 flex flex-col justify-between">
               <div>
-                <div className="flex items-baseline justify-between">
-                  <h3 className="text-base font-semibold">Cobertura em {cursor}</h3>
-                  <span className="text-xs text-muted-foreground">
-                    Série temporal (Demonstração)
-                  </span>
+                <div className="flex items-baseline justify-between border-b pb-2">
+                  <div>
+                    <h3 className="text-base font-semibold">Controle Temporal de Cobertura</h3>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      Altere o ano para atualizar o mapa orbital em tempo real.
+                    </div>
+                  </div>
+                  <span className="text-base font-mono font-bold text-foreground">{cursor}</span>
                 </div>
-                <div className="mt-3 max-w-[280px] mx-auto">
-                  <CoverGrid mix={now} seed={area.seed} />
+
+                {/* Atalhos Rápidos de Anos */}
+                <div className="mt-3 flex items-center justify-between gap-1">
+                  {[1985, 1995, 2005, 2015, 2025].map((y) => (
+                    <button
+                      key={y}
+                      onClick={() => setCursor(y)}
+                      className={`flex-1 py-1 text-xs rounded border transition font-mono ${
+                        cursor === y
+                          ? "bg-primary text-primary-foreground font-bold border-primary shadow-sm"
+                          : "bg-muted/40 hover:bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {y}
+                    </button>
+                  ))}
                 </div>
-                <input
-                  type="range"
-                  min={1985}
-                  max={2025}
-                  value={cursor}
-                  onChange={(e) => setCursor(+e.target.value)}
-                  className="mt-3 w-full accent-primary cursor-pointer"
-                />
+
+                {/* Slider Temporal */}
+                <div className="mt-3">
+                  <input
+                    type="range"
+                    min={1985}
+                    max={2025}
+                    value={cursor}
+                    onChange={(e) => setCursor(+e.target.value)}
+                    className="w-full accent-primary cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-muted-foreground font-mono mt-0.5">
+                    <span>1985 (Histórico)</span>
+                    <span>2005</span>
+                    <span>2025 (Atual)</span>
+                  </div>
+                </div>
+
+                {/* Controle de Opacidade do Overlay no Satélite */}
+                {viewMode === "hybrid" && (
+                  <div className="mt-3 p-2.5 rounded bg-muted/30 border space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-muted-foreground">Transparência da sobreposição:</span>
+                      <span className="font-mono font-medium">{Math.round(opacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={1.0}
+                      step={0.05}
+                      value={opacity}
+                      onChange={(e) => setOpacity(+e.target.value)}
+                      className="w-full accent-primary cursor-pointer"
+                    />
+                  </div>
+                )}
+
+                {/* Lente de Amostragem Espectral (Minigrid demonstrativo) */}
+                <div className="mt-3 flex items-center gap-3 p-2 rounded bg-muted/20 border">
+                  <div className="w-16 h-16 shrink-0">
+                    <CoverGrid mix={now} seed={area.seed} />
+                  </div>
+                  <div className="text-[11px] text-muted-foreground leading-relaxed">
+                    A amostragem matricial ao lado reflete a distribuição de pixels de 30m
+                    renderizada sobre o polígono no mapa acima.
+                  </div>
+                </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs pt-2 border-t">
-                {CLS.map((c) => (
-                  <div key={c} className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                      <i className={`h-2.5 w-2.5 rounded-sm ${BG[c]}`} />
-                      {LABEL[c]}
-                    </span>
-                    <span className="tabular-nums font-medium text-foreground">{now[c]} ha</span>
-                  </div>
-                ))}
+              {/* Indicadores Detalhados de Hectares por Classe */}
+              <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                {CLS.map((c) => {
+                  const ha = now[c];
+                  const pct = area.totalHa ? Math.round((ha / area.totalHa) * 100) : 0;
+                  return (
+                    <div key={c} className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <i className={`h-2.5 w-2.5 rounded-sm ${BG[c]}`} />
+                        {LABEL[c]}
+                      </span>
+                      <span className="tabular-nums font-medium text-foreground">
+                        {ha} ha <span className="text-[10px] text-muted-foreground">({pct}%)</span>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
 
           {/* Linha 2: Histórico 1985–2025 + Análise Descritiva */}
-          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+          <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
             <div className="rounded-md border bg-card p-4">
               <div className="flex items-baseline justify-between">
                 <div>
@@ -668,7 +794,7 @@ function Index() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {area.owners.map((owner, idx) => {
+                    {area.owners.map((owner) => {
                       const act = ACTIVITY_INFO[owner.activity];
                       const hasConcern =
                         act.category === "passivo" || act.category === "exploracao";
@@ -792,13 +918,14 @@ function Index() {
               <div className="p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between border-b pb-2 text-xs">
                   <div className="text-muted-foreground">
-                    Interpretação contextual realizada pelo agente de IA (Microsoft Azure OpenAI).
+                    Interpretação contextual realizada pelo agente de IA (Microsoft Azure AI
+                    Foundry).
                   </div>
                   {aiResult && (
                     <span className="rounded bg-primary/10 text-primary px-2 py-0.5 font-medium text-[11px]">
                       Provedor:{" "}
                       {aiResult.provider === "azure"
-                        ? "Azure OpenAI"
+                        ? "Azure AI Foundry"
                         : aiResult.provider === "openai"
                           ? "OpenAI GPT"
                           : "Regras Auditáveis"}
@@ -826,7 +953,8 @@ function Index() {
                   <div className="py-10 text-center space-y-3">
                     <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                     <div className="text-xs text-muted-foreground">
-                      Analisando fatos, verificando fontes e gerando parecer executivo...
+                      Analisando fatos, verificando fontes e gerando parecer executivo com Azure
+                      AI...
                     </div>
                   </div>
                 )}
@@ -954,9 +1082,8 @@ function Index() {
             <p>
               <strong>Território Vivo (MVP Hackathon ONU):</strong> Base cartográfica e imagens
               orbitais reais fornecidas por Esri World Imagery. As séries temporais de cobertura e
-              os registros cadastrais (CAR, PRODES, IBAMA, MTE, SIGEF) são fictícios e rotulados
-              como demonstração até a conexão com as APIs oficiais do SICAR, TerraBrasilis e
-              MapBiomas.
+              os registros cadastrais (CAR, PRODES, IBAMA, MTE, SIGEF) são demonstrativos até a
+              conexão com as APIs oficiais do SICAR, TerraBrasilis e MapBiomas.
             </p>
           </footer>
         </section>

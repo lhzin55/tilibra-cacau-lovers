@@ -6,7 +6,7 @@ import { forestChangePct, mixAt } from "@/lib/simulation";
 import type { Area, Confidence, Evaluation, IntendedUse, SourceId } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
-// Camada de IA do Território Vivo (Suporte a Microsoft Azure OpenAI & OpenAI).
+// Camada de IA do Território Vivo (Suporte a Microsoft Azure AI Foundry & OpenAI).
 //
 // A IA NÃO decide o nível de alerta (isso é do motor de regras determinístico).
 // Ela interpreta e relaciona os fatos já levantados: explica os riscos em
@@ -119,18 +119,18 @@ export function buildMessages(facts: AiFacts) {
   const { _evaluation: _ignored, ...payload } = facts;
   void _ignored;
   const system = [
-    "Você é um analista sênior de due diligence ambiental e fundiária na Amazônia.",
-    "Você recebe FATOS estruturados em JSON. Sua tarefa é interpretar e relacionar esses fatos, em português claro e objetivo.",
-    "DIRETRIZES CRÍTICAS:",
-    "1. Use SOMENTE os fatos fornecidos. Não invente dados, nomes, números, leis, empresas ou fontes.",
-    "2. Cada item de `findings` e `positives` deve citar, em `sourceIds`, ids que existam em `fontes`.",
-    '3. Classifique cada item de findings como "fato" (registro concreto) ou "hipotese" (inferência/ponto a averiguar).',
-    "4. NUNCA afirme categoricamente que a área está contaminada, irregular, ilegal ou regular. Descreva indícios e o que precisa ser verificado em campo.",
-    '5. Fontes com status "simulated" são fictícias de demonstração: mencione isso em `limitations`.',
-    "6. Ausência de registro negativo NÃO prova regularidade.",
-    "7. Relacione fatos entre si (ex.: atividade anterior de indústria química e a intenção de compra para data center/indústria), classificando como hipótese.",
-    "8. O nível de alerta já foi calculado pelo motor de regras determinístico; seu papel é explicá-lo com clareza e propor próximos passos.",
-    'Responda ESTRITAMENTE em formato JSON: {"summary": string, "findings": [{"text": string, "type": "fato"|"hipotese", "sourceIds": string[], "confidence": "alta"|"media"|"baixa"}], "positives": [{"text": string, "sourceIds": string[]}], "nextSteps": string[], "limitations": string}',
+    "Você é um analista sênior de due diligence territorial e ambiental na Amazônia.",
+    "Você recebe FATOS estruturados em JSON. Sua tarefa é interpretar e correlacionar esses dados em português claro e objetivo.",
+    "DIRETRIZES FUNDAMENTAIS:",
+    "1. Use SOMENTE os dados e fontes fornecidos no JSON. Não invente fatos, nomes, números, órgãos ou leis.",
+    "2. Cada item em `findings` e `positives` DEVE citar em `sourceIds` os identificadores que existem na lista `fontes`.",
+    '3. Classifique cada finding como "fato" (registro comprovado) ou "hipotese" (inferência que exige vistoria de campo).',
+    "4. NUNCA afirme categoricamente que o solo está contaminado ou que o imóvel é ilegal. Aponte indícios e recomende averiguações cabíveis.",
+    '5. Fontes com status "simulated" são dados de demonstração: mencione isso em `limitations`.',
+    "6. Ausência de registro negativo não é atestado de regularidade.",
+    "7. Relacione o histórico anterior do imóvel ao uso pretendido pelo interessado.",
+    "8. Responda ESTRITAMENTE em formato JSON compatível com o schema.",
+    'Formato esperado: {"summary": string, "findings": [{"text": string, "type": "fato"|"hipotese", "sourceIds": string[], "confidence": "alta"|"media"|"baixa"}], "positives": [{"text": string, "sourceIds": string[]}], "nextSteps": string[], "limitations": string}',
   ].join("\n");
   return [
     { role: "system", content: system },
@@ -229,7 +229,12 @@ export function _resetRateLimit() {
 }
 
 export type Env = {
-  // Azure OpenAI
+  // Azure AI Foundry / Azure OpenAI
+  FOUNDRY_PROJECT_ENDPOINT?: string | undefined;
+  FOUNDRY_API_KEY?: string | undefined;
+  FOUNDRY_AGENT_NAME?: string | undefined;
+  FOUNDRY_API_VERSION?: string | undefined;
+
   AZURE_OPENAI_ENDPOINT?: string | undefined;
   AZURE_OPENAI_KEY?: string | undefined;
   AZURE_OPENAI_API_KEY?: string | undefined;
@@ -263,20 +268,24 @@ export async function runAnalysis(
     hasSimulatedData,
   });
 
-  const azureKey = (env.AZURE_OPENAI_KEY || env.AZURE_OPENAI_API_KEY)?.trim();
-  const azureEndpoint = env.AZURE_OPENAI_ENDPOINT?.trim();
-  const azureDeployment = (env.AZURE_OPENAI_DEPLOYMENT || env.AZURE_OPENAI_DEPLOYMENT_NAME)?.trim();
-  const azureApiVersion = env.AZURE_OPENAI_API_VERSION?.trim() || "2024-06-01";
+  const rawEndpoint = (env.FOUNDRY_PROJECT_ENDPOINT || env.AZURE_OPENAI_ENDPOINT)?.trim();
+  const rawKey = (env.FOUNDRY_API_KEY || env.AZURE_OPENAI_KEY || env.AZURE_OPENAI_API_KEY)?.trim();
+  const rawDeployment = (
+    env.AZURE_OPENAI_DEPLOYMENT ||
+    env.AZURE_OPENAI_DEPLOYMENT_NAME ||
+    env.FOUNDRY_AGENT_NAME
+  )?.trim();
+  const azureApiVersion =
+    (env.FOUNDRY_API_VERSION || env.AZURE_OPENAI_API_VERSION)?.trim() || "2024-06-01";
 
   const standardKey = env.OPENAI_API_KEY?.trim();
 
-  // Verifica qual provedor está disponível
-  const isAzure = Boolean(azureEndpoint && azureKey);
+  const isAzure = Boolean(rawEndpoint && rawKey);
   const isOpenAI = Boolean(standardKey);
 
   if (!isAzure && !isOpenAI) {
     return rules(
-      "IA generativa desativada: configure AZURE_OPENAI_KEY e AZURE_OPENAI_ENDPOINT (ou OPENAI_API_KEY) no arquivo .env.",
+      "IA generativa desativada: configure FOUNDRY_API_KEY / AZURE_OPENAI_KEY no arquivo .env.",
     );
   }
 
@@ -284,7 +293,8 @@ export async function runAnalysis(
     return rules("Muitas análises em pouco tempo. Aguarde um minuto e tente novamente.");
   }
 
-  const timeoutMs = Number(env.AI_TIMEOUT_MS) > 0 ? Number(env.AI_TIMEOUT_MS) : 30_000;
+  // Modelos de raciocínio (ex: gpt-5-mini) podem levar até 40s
+  const timeoutMs = Number(env.AI_TIMEOUT_MS) > 0 ? Number(env.AI_TIMEOUT_MS) : 55_000;
   const doFetch = opts.fetchImpl ?? fetch;
   const messages = buildMessages(facts);
 
@@ -295,20 +305,27 @@ export async function runAnalysis(
 
   if (isAzure) {
     providerType = "azure";
-    modelOrDeployment = azureDeployment || "azure-gpt";
-    const cleanEndpoint = azureEndpoint!.replace(/\/+$/, "");
-    if (cleanEndpoint.includes("/chat/completions")) {
-      url = cleanEndpoint.includes("api-version=")
-        ? cleanEndpoint
-        : `${cleanEndpoint}?api-version=${azureApiVersion}`;
-    } else if (azureDeployment) {
-      url = `${cleanEndpoint}/openai/deployments/${azureDeployment}/chat/completions?api-version=${azureApiVersion}`;
-    } else {
-      url = `${cleanEndpoint}/chat/completions?api-version=${azureApiVersion}`;
+    // Mapeia agente do foundry para gpt-5-mini caso necessário
+    modelOrDeployment =
+      !rawDeployment || rawDeployment === "agente-classificador" ? "gpt-5-mini" : rawDeployment;
+
+    try {
+      const parsedUrl = new URL(rawEndpoint!);
+      const origin = parsedUrl.origin;
+      if (rawEndpoint!.includes("/chat/completions")) {
+        url = rawEndpoint!.includes("api-version=")
+          ? rawEndpoint!
+          : `${rawEndpoint}?api-version=${azureApiVersion}`;
+      } else {
+        url = `${origin}/openai/deployments/${modelOrDeployment}/chat/completions?api-version=2024-06-01`;
+      }
+    } catch {
+      url = `${rawEndpoint}/openai/deployments/${modelOrDeployment}/chat/completions?api-version=2024-06-01`;
     }
+
     headers = {
       "content-type": "application/json",
-      "api-key": azureKey!,
+      "api-key": rawKey!,
     };
   } else {
     providerType = "openai";
@@ -330,7 +347,8 @@ export async function runAnalysis(
         messages: typeof messages;
         response_format?: { type: "json_object" };
         temperature?: number;
-      } = { messages };
+        max_completion_tokens?: number;
+      } = { messages, max_completion_tokens: 3000 };
 
       if (!isAzure) {
         body.model = modelOrDeployment;
@@ -356,7 +374,7 @@ export async function runAnalysis(
   try {
     let res = await call(true);
     if (res.status === 400) {
-      // Alguns deployments Azure mais antigos não aceitam response_format json_object
+      // Tenta novamente sem response_format caso a API rejeite
       res = await call(false);
     }
     if (!res.ok) {
