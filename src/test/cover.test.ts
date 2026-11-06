@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AREAS } from "@/data/areas";
-import { classForDraw, toRatios } from "@/lib/cover";
+import { buildCoverGrid, classForDraw, COVER_GRID_SIZE, toRatios } from "@/lib/cover";
 import { mixAt } from "@/lib/simulation";
 
 describe("cobertura simulada", () => {
@@ -21,6 +21,24 @@ describe("cobertura simulada", () => {
       "urban",
     ]);
   });
+  it("gera a mesma grade para mapa e miniatura, com células e posições idênticas", () => {
+    const mix = { forest: 500, pasture: 200, crop: 50, urban: 7 };
+    const mapCells = buildCoverGrid(mix, 3);
+    const previewCells = buildCoverGrid(mix, 3);
+    expect(mapCells).toHaveLength(COVER_GRID_SIZE * COVER_GRID_SIZE);
+    expect(previewCells).toEqual(mapCells);
+    expect(new Set(mapCells).size).toBeGreaterThan(1);
+  });
+
+  it("mantém sorteios estáveis por área e atualiza as células ao mudar o ano", () => {
+    const area = AREAS[0]!;
+    const oldCells = buildCoverGrid(mixAt(area, 1985), area.seed);
+    const newCells = buildCoverGrid(mixAt(area, 2025), area.seed);
+    expect(buildCoverGrid(mixAt(area, 2025), area.seed)).toEqual(newCells);
+    expect(newCells).not.toEqual(oldCells);
+    expect(buildCoverGrid(mixAt(area, 2025), area.seed + 1)).not.toEqual(newCells);
+  });
+
   it("a fração de floresta desenhada cai de 1985 para 2025, como a série simulada", () => {
     const area = AREAS[0]!;
     const share = (year: number) => {

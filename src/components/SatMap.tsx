@@ -2,7 +2,7 @@ import type { ImageryResult } from "@/server/imagery";
 import type { Map as LeafletMap, Polygon, TileLayer, ImageOverlay } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
-import { classForDraw, COVER_COLORS, toRatios } from "@/lib/cover";
+import { buildCoverGrid, COVER_COLORS, COVER_GRID_SIZE } from "@/lib/cover";
 import type { Area, Cls } from "@/lib/types";
 
 /**
@@ -27,18 +27,6 @@ type Props = {
   /** Chamado quando os tiles da imagem não carregam (ex.: sem internet). */
   onImageryError?: (message: string) => void;
 };
-
-// Gerador determinístico baseado na semente da área: a mesma célula mantém o
-// mesmo sorteio em todos os anos, então a conversão de floresta avança de forma
-// coerente quando o usuário move o controle de ano.
-function pseudoRandom(seed: number) {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
 
 export default function SatMap({
   polygons,
@@ -220,17 +208,16 @@ export default function SatMap({
         ctx.closePath();
         ctx.clip();
       }
-      const ratios = toRatios(mix);
-      const rng = pseudoRandom(area.seed * 1000 + 42);
-      const n = 40;
+      const n = COVER_GRID_SIZE;
+      const cells = buildCoverGrid(mix, area.seed);
       const cw = W / n;
       const ch = H / n;
-      for (let row = 0; row < n; row++) {
-        for (let col = 0; col < n; col++) {
-          ctx.fillStyle = COVER_COLORS[classForDraw(rng(), ratios)];
-          ctx.fillRect(col * cw, row * ch, cw + 0.5, ch + 0.5);
-        }
-      }
+      cells.forEach((cls, i) => {
+        const row = Math.floor(i / n);
+        const col = i % n;
+        ctx.fillStyle = COVER_COLORS[cls];
+        ctx.fillRect(col * cw, row * ch, cw + 0.5, ch + 0.5);
+      });
       ctx.restore();
 
       const bounds = L.latLngBounds([

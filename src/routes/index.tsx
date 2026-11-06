@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
 import { AREAS, DEFAULT_AREA_ID } from "@/data/areas";
 import { SOURCES } from "@/data/sources";
 import { ACTIVITY_INFO, INTENDED_USE_LABEL } from "@/lib/activity-risks";
 import { evaluateArea, LEVEL_LABEL } from "@/lib/alerts";
-import { forestChangePct, mixAt, grid, CLS, YEARS } from "@/lib/simulation";
+import { forestChangePct, mixAt, CLS, YEARS } from "@/lib/simulation";
+import { buildCoverGrid, COVER_COLORS, COVER_GRID_SIZE } from "@/lib/cover";
 import type { Cls, IntendedUse } from "@/lib/types";
 import { analyzeArea } from "@/lib/analyze.functions";
 import type { AnalysisResult } from "@/server/ai";
@@ -48,12 +49,6 @@ const BG: Record<Cls, string> = {
   crop: "bg-[#d97706]",
   urban: "bg-[#991b1b]",
 };
-const FILL: Record<Cls, string> = {
-  forest: "fill-[#1f5f38]",
-  pasture: "fill-[#d4b138]",
-  crop: "fill-[#d97706]",
-  urban: "fill-[#991b1b]",
-};
 const STROKE: Record<Cls, string> = {
   forest: "stroke-forest",
   pasture: "stroke-pasture",
@@ -63,25 +58,62 @@ const STROKE: Record<Cls, string> = {
 
 function CoverGrid({
   mix,
-  seed,
+  area,
   opacity,
 }: {
   mix: Record<Cls, number>;
-  seed: number;
+  area: (typeof AREAS)[number];
   opacity: number;
 }) {
-  const n = 28;
-  const cells = useMemo(() => grid(mix, seed, n), [mix, seed]);
+  const n = COVER_GRID_SIZE;
+  const cells = useMemo(() => buildCoverGrid(mix, area.seed), [mix, area.seed]);
+  const clipId = useId();
+
+  // Mesmo enquadramento e recorte do modo híbrido do mapa (margem de 5%).
+  const polygonPoints = useMemo(() => {
+    const lats = area.coords.map(([lat]) => lat);
+    const lngs = area.coords.map(([, lng]) => lng);
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs);
+    const maxLng = Math.max(...lngs);
+    const padLat = Math.max((maxLat - minLat) * 0.05, 0.0005);
+    const padLng = Math.max((maxLng - minLng) * 0.05, 0.0005);
+    const bottom = minLat - padLat;
+    const top = maxLat + padLat;
+    const left = minLng - padLng;
+    const right = maxLng + padLng;
+    return area.coords
+      .map(([lat, lng]) => `${((lng - left) / (right - left)) * n},${((top - lat) / (top - bottom)) * n}`)
+      .join(" ");
+  }, [area, n]);
+
   return (
     <svg
       viewBox={`0 0 ${n} ${n}`}
       className="block aspect-square w-full rounded-md shadow-inner"
       shapeRendering="crispEdges"
       style={{ opacity }}
+      role="img"
+      aria-label="Miniatura da cobertura simulada da área com o mesmo padrão exibido no mapa"
     >
-      {cells.map((c, i) => (
-        <rect key={i} x={i % n} y={Math.floor(i / n)} width={1} height={1} className={FILL[c]} />
-      ))}
+      <defs>
+        <clipPath id={clipId}>
+          <polygon points={polygonPoints} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        {cells.map((c, i) => (
+          <rect
+            key={i}
+            x={i % n}
+            y={Math.floor(i / n)}
+            width={1}
+            height={1}
+            fill={COVER_COLORS[c]}
+          />
+        ))}
+      </g>
     </svg>
   );
 }
@@ -704,11 +736,11 @@ function Index() {
                 {/* Lente de Amostragem Espectral (Minigrid demonstrativo) */}
                 <div className="mt-3 flex items-center gap-3 p-2 rounded bg-muted/20 border">
                   <div className="w-16 h-16 shrink-0">
-                    <CoverGrid mix={now} seed={area.seed} opacity={opacity} />
+                    <CoverGrid mix={now} area={area} opacity={opacity} />
                   </div>
                   <div className="text-[11px] text-muted-foreground leading-relaxed">
-                    Amostra ilustrativa da cobertura simulada do ano (modelo). A miniatura
-                    acompanha a transparência definida acima.
+                    Amostra da cobertura simulada. A miniatura usa as mesmas células, cores e
+                    transparência da camada no mapa.
                   </div>
                 </div>
               </div>
