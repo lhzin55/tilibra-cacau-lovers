@@ -149,7 +149,7 @@ function Index() {
 
   // Controle de visualização da camada orbital
   const [viewMode, setViewMode] = useState<ViewMode>("hybrid");
-  const [opacity, setOpacity] = useState(0.65);
+  const [opacity, setOpacity] = useState(0.8);
 
   // Estado da Análise com IA
   const [aiLoading, setAiLoading] = useState(false);
@@ -494,6 +494,33 @@ function Index() {
                     </span>
                     <span className="text-muted-foreground">| Esri + MapBiomas 30m</span>
                   </div>
+                </div>
+              </div>
+
+              {/* Banner explicativo de Reconstituição Temporal */}
+              <div className="border-t bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <strong className="text-foreground">Reconstituição Orbital ({cursor}):</strong>{" "}
+                  {nativaPctNow >= 80 ? (
+                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                      Floresta nativa densa cobrindo {nativaPctNow}% da área. As clareiras e
+                      edificações abertas em anos recentes aparecem cobertas pelo dossel original da
+                      época.
+                    </span>
+                  ) : nativaPctNow >= 60 ? (
+                    <span className="text-amber-700 dark:text-amber-400 font-medium">
+                      Fase de transição: primeiras clareiras de pastagem começam a ser abertas na
+                      propriedade ({100 - nativaPctNow}% convertida).
+                    </span>
+                  ) : (
+                    <span className="text-destructive font-medium">
+                      Cenário consolidado: {nativaPctNow}% de floresta remanescente, com supressão
+                      acumulada e expansão de pastagem e solo exposto.
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10px] opacity-75 hidden sm:block">
+                  Sensor temporal calibrado com MapBiomas 30m e Esri World Imagery
                 </div>
               </div>
             </div>
