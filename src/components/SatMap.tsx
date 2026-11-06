@@ -1,3 +1,4 @@
+import type { Map as LeafletMap, Polygon } from "leaflet";
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 
@@ -9,8 +10,8 @@ type Props = {
 
 export default function SatMap({ polygons, selected, onSelect }: Props) {
   const el = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<any>(null);
-  const layersRef = useRef<Record<string, any>>({});
+  const mapRef = useRef<LeafletMap | null>(null);
+  const layersRef = useRef<Record<string, Polygon>>({});
 
   useEffect(() => {
     let cancelled = false;

@@ -1,24 +1,128 @@
-# Tilibra & Cacau Lovers
+# Território Vivo 🌳🔍
 
-Exps tilibra e Cacau lovers como fontes
+> **Due Diligence e Inteligência Territorial na Amazônia**  
+> Verificação preditiva e contextual de histórico ambiental, dominial e riscos antes de comprar, financiar ou contratar imóveis rurais.  
+> _Projeto desenvolvido para o Hackathon ONU · Alinhado à Agenda 2030 (ODS)._
 
-This project was built with [Lovable](https://lovable.dev).
+---
 
-## Build with Lovable
+## 📌 Visão Geral (Overview)
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/8b23912a-354e-4210-85a7-5c6678c6541f).
+O **Território Vivo** é uma plataforma que cruza múltiplas fontes governamentais e não governamentais para responder uma pergunta crítica: **o que realmente aconteceu nesta propriedade antes da negociação?**
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Diferente de sistemas que apenas mostram se há uma queimada recente, o Território Vivo avalia o **contexto histórico e dominial completo**, identificando:
 
-## Development
+- Supressão de vegetação nativa acumulada (PRODES/INPE) e evolução de cobertura (1985–2025).
+- Histórico de proprietários e atividades econômicas anteriores (ex.: indústria química que pode deixar passivo oculto no solo).
+- Embargos ambientais vigentes ou passados (IBAMA).
+- Inconsistências cadastrais no CAR (divergência entre área medida no polígono e área autodeclarada).
+- Presença de proprietários em cadastros trabalhistas (MTE).
+- Reconhecimento de boas práticas socioambientais e alinhamento às **ODS (Objetivos de Desenvolvimento Sustentável da ONU)**.
+- **Parecer contextual gerado por Inteligência Artificial (Microsoft Azure OpenAI / GPT)** com salvaguardas anti-alucinação e diferenciação entre fatos e hipóteses.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+---
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+## 🚀 Como Executar Localmente (Standalone, sem dependência externa)
+
+O projeto é 100% independente, não exige login e roda em qualquer máquina com **Node.js >= 20.12**.
+
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/lhzin55/tilibra-cacau-lovers.git
+cd tilibra-cacau-lovers
+```
+
+### 2. Instalar dependências
+
+```bash
+npm install
+```
+
+### 3. Configurar variáveis de ambiente (Opcional para IA)
+
+Copie o arquivo de exemplo:
+
+```bash
+cp .env.example .env   # No Windows: copy .env.example .env
+```
+
+Preencha suas credenciais do **Microsoft Azure OpenAI**:
+
+```env
+AZURE_OPENAI_ENDPOINT="https://seu-recurso.openai.azure.com/"
+AZURE_OPENAI_KEY="sua-chave-azure"
+AZURE_OPENAI_DEPLOYMENT="nome-do-deployment-ou-agente"
+AZURE_OPENAI_API_VERSION="2024-06-01"
+```
+
+_(Nota: Se nenhuma chave for configurada, o sistema funciona normalmente utilizando o **motor de regras determinísticas auditáveis** como fallback)._
+
+### 4. Executar em modo desenvolvimento
+
+```bash
 npm run dev
 ```
+
+Acesse no navegador: **`http://localhost:3000`** (ou a porta indicada no terminal).
+
+### 5. Compilar e rodar versão de produção (Node Server)
+
+```bash
+npm run build
+npm start
+```
+
+---
+
+## 🏗️ Arquitetura e Tecnologias
+
+- **Frontend & Fullstack Framework:** [TanStack Start](https://tanstack.com/start) + [React 19](https://react.dev/) + [Vite](https://vitejs.dev/)
+- **Estilização:** [Tailwind CSS v4](https://tailwindcss.com/)
+- **Mapas & Geoprocessamento:** [Leaflet](https://leafletjs.com/) sobre imagens orbitais de alta resolução (Esri World Imagery) + cálculo de área por Shoelace (`polygonAreaHa`).
+- **Motor de Alertas Auditável:** 9 regras determinísticas (R1 a R9) classificando em _Normal_, _Amarelo_, _Vermelho_ e _Sem Dados Suficientes_ (ausência de dados nunca é tratada como regularidade).
+- **Inteligência Artificial:** [Microsoft Azure OpenAI](https://azure.microsoft.com/products/ai-services/openai-service) (GPT) executado estritamente via Server Function (`analyzeArea`), garantindo que nenhuma chave de API ou dado sensível transite para o cliente.
+- **Testes Automatizados:** [Vitest](https://vitest.dev/) com cobertura de cálculos geométricos, regras de alerta e resiliência de IA.
+
+---
+
+## 🎯 Diferenciais em Relação a Outras Soluções
+
+| Aspecto                     | Abordagem Tradicional                                 | Território Vivo                                                                                                                       |
+| :-------------------------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| **Foco da Análise**         | Apenas detecção de foco de queimada ou alerta pontual | **Contexto histórico completo:** posse anterior, CAR, embargos e passivos ocultos                                                     |
+| **Inteligência Artificial** | Elemento decorativo ou chatbot genérico               | **Agente de due diligence:** cruza fatos consolidados, aponta o que investigar e separa fatos de hipóteses                            |
+| **Critério de Alerta**      | Ausência de alerta é considerada "área limpa"         | **Honestidade de dados:** se uma fonte não foi consultada, o status é "Sem dados suficientes", prevenindo falsa sensação de segurança |
+| **Equilíbrio de Avaliação** | Apenas lista penalidades e denúncias                  | **Reconhece aspectos positivos e projetos alinhados às ODS da ONU**                                                                   |
+| **Prevenção de Fraudes**    | Aceita memorial autodeclarado do CAR                  | **Compara área declarada x polígono medido** e audita rotatividade atípica de proprietários                                           |
+
+---
+
+## 🌍 Alinhamento com a Agenda 2030 (ONU)
+
+- **ODS 15 (Vida Terrestre):** Proteção dos biomas contra degradação e restauração de áreas de floresta nativa.
+- **ODS 12 (Consumo e Produção Responsáveis):** Rastreabilidade para cadeias de suprimentos sustentáveis e due diligence imobiliária.
+- **ODS 8 (Trabalho Decente):** Verificação cruzada contra listas de trabalho análogo ao escravo na cadeia dominial.
+- **ODS 13 (Ação contra a Mudança Global do Clima):** Redução da dívida de carbono através do combate preventivo ao desmatamento ilegal.
+
+---
+
+## 🔮 Visão de Longo Prazo (3 a 5 anos)
+
+1. **Redução da Dívida de Carbono:** Impedir que investidores comprem áreas com passivo ambiental oculto, cortando o fluxo financeiro que incentiva a grilagem e a degradação florestal.
+2. **Integração com Sensores IoT de Campo:** Roadmap pronto para recepção de telemetria de microcontroladores (ESP32/Arduino) monitorando microclima e qualidade de solo in loco.
+3. **Expansão Multibioma:** Extensão da arquitetura, hoje validada na Amazônia (Altamira/PA), para o Cerrado, Caatinga e Mata Atlântica.
+
+---
+
+## 🧪 Testes
+
+Para executar a bateria de testes automatizados:
+
+```bash
+npm test
+```
+
+---
+
+_English summary available: This project provides territorial due diligence for the Amazon biome, cross-referencing satellite data, CAR registration, ownership history, and labor records using Azure OpenAI and deterministic audit rules._

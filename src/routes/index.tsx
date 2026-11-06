@@ -1,15 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { AREAS, DEFAULT_AREA_ID } from "@/data/areas";
+import { SOURCES } from "@/data/sources";
+import { ACTIVITY_INFO, INTENDED_USE_LABEL } from "@/lib/activity-risks";
+import { evaluateArea, LEVEL_LABEL } from "@/lib/alerts";
+import { forestChangePct, mixAt, grid, CLS, YEARS } from "@/lib/simulation";
+import type { Cls, IntendedUse } from "@/lib/types";
+import { analyzeArea } from "@/lib/analyze.functions";
+import type { AnalysisResult } from "@/server/ai";
 
 const SatMap = lazy(() => import("@/components/SatMap"));
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Território Vivo — Verificação de áreas na Amazônia" },
-      { name: "description", content: "Verifique o estado atual e o histórico de uso da terra de uma área no Pará antes de comprar ou contratar." },
-      { property: "og:title", content: "Território Vivo — Verificação de áreas" },
-      { property: "og:description", content: "Estado atual, histórico 1985–2025 e registros de desmatamento de uma área." },
+      { title: "Território Vivo — Due Diligence e Inteligência Territorial na Amazônia" },
+      {
+        name: "description",
+        content:
+          "Cruzamento de dados ambientais, histórico de posse, detecção de riscos e inteligência artificial para verificação de áreas na Amazônia.",
+      },
+      { property: "og:title", content: "Território Vivo — Inteligência Territorial" },
+      {
+        property: "og:description",
+        content:
+          "Cruzamento de dados ambientais, histórico de posse, detecção de fraudes e IA para due diligence na Amazônia.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -17,220 +33,932 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Cls = "forest" | "pasture" | "crop" | "urban";
-const CLS: Cls[] = ["forest", "pasture", "crop", "urban"];
-const LABEL: Record<Cls, string> = { forest: "Vegetação nativa", pasture: "Pastagem", crop: "Agricultura", urban: "Urbanizada" };
-const BG: Record<Cls, string> = { forest: "bg-forest", pasture: "bg-pasture", crop: "bg-crop", urban: "bg-urban" };
-const FILL: Record<Cls, string> = { forest: "fill-forest", pasture: "fill-pasture", crop: "fill-crop", urban: "fill-urban" };
-const STROKE: Record<Cls, string> = { forest: "stroke-forest", pasture: "stroke-pasture", crop: "stroke-crop", urban: "stroke-urban" };
-
-type Area = {
-  id: string;
-  name: string;
-  where: string;
-  totalHa: number;
-  coords: [number, number][];
-  // forest share at 1985 and 2025, crop share 2025, urban share 2025, year conversion accelerates
-  f0: number; f1: number; crop: number; urban: number; pivot: number;
-  prodes: { year: number; ha: number }[];
-  seed: number;
+const LABEL: Record<Cls, string> = {
+  forest: "Vegetação nativa",
+  pasture: "Pastagem",
+  crop: "Agricultura",
+  urban: "Urbanizada",
 };
-
-const box = (lat: number, lng: number, d: number): [number, number][] => [
-  [lat + d, lng - d * 1.3], [lat + d * 0.8, lng + d * 1.2], [lat - d, lng + d], [lat - d * 0.9, lng - d * 1.1],
-];
-
-const AREAS: Area[] = [
-  { id: "a1", name: "Gleba Transamazônica km 40", where: "Altamira (PA) · BR-230 oeste", totalHa: 620, coords: box(-3.33, -52.55, 0.012),
-    f0: 0.96, f1: 0.42, crop: 0.06, urban: 0.01, pivot: 2010, prodes: [{ year: 2019, ha: 38 }, { year: 2021, ha: 44 }, { year: 2024, ha: 31 }], seed: 3 },
-  { id: "a2", name: "Fazenda Rio Xingu", where: "Altamira (PA) · margem do Xingu", totalHa: 340, coords: box(-3.42, -52.18, 0.009),
-    f0: 0.9, f1: 0.82, crop: 0.08, urban: 0, pivot: 2005, prodes: [], seed: 11 },
-  { id: "a3", name: "Lote Vila Nova", where: "Altamira (PA) · vicinal sul", totalHa: 180, coords: box(-3.55, -52.4, 0.007),
-    f0: 0.88, f1: 0.55, crop: 0.18, urban: 0.04, pivot: 2017, prodes: [{ year: 2022, ha: 21 }], seed: 19 },
-];
-
-const YEARS = Array.from({ length: 41 }, (_, i) => 1985 + i);
-
-function mixAt(a: Area, y: number): Record<Cls, number> {
-  const t = 1 / (1 + Math.exp(-(y - a.pivot) / 4));
-  const t0 = 1 / (1 + Math.exp(-(1985 - a.pivot) / 4));
-  const t1 = 1 / (1 + Math.exp(-(2025 - a.pivot) / 4));
-  const p = (t - t0) / (t1 - t0);
-  const forest = a.f0 + (a.f1 - a.f0) * p;
-  const crop = a.crop * Math.max(0, (y - 2000) / 25);
-  const urban = a.urban * p;
-  const pasture = Math.max(0, 1 - forest - crop - urban);
-  const r = (v: number) => Math.round(v * a.totalHa);
-  return { forest: r(forest), pasture: r(pasture), crop: r(crop), urban: r(urban) };
-}
-
-function grid(mix: Record<Cls, number>, seed: number, n = 28) {
-  const total = CLS.reduce((s, c) => s + mix[c], 0) || 1;
-  const cells = n * n;
-  const order = Array.from({ length: cells }, (_, i) => {
-    const x = i % n, y = Math.floor(i / n);
-    return { i, v: Math.sin(x * 0.4 + seed) + Math.cos(y * 0.33 + seed * 0.7) + Math.sin((x + y) * 0.2 + seed) * 0.8 };
-  }).sort((a, b) => a.v - b.v);
-  const out: Cls[] = new Array(cells).fill("forest");
-  let k = 0;
-  (["urban", "crop", "pasture"] as Cls[]).forEach((c) => {
-    const count = Math.round((mix[c] / total) * cells);
-    for (let j = 0; j < count && k < cells; j++) out[order[k++]!.i] = c;
-  });
-  return out;
-}
+const BG: Record<Cls, string> = {
+  forest: "bg-forest",
+  pasture: "bg-pasture",
+  crop: "bg-crop",
+  urban: "bg-urban",
+};
+const FILL: Record<Cls, string> = {
+  forest: "fill-forest",
+  pasture: "fill-pasture",
+  crop: "fill-crop",
+  urban: "fill-urban",
+};
+const STROKE: Record<Cls, string> = {
+  forest: "stroke-forest",
+  pasture: "stroke-pasture",
+  crop: "stroke-crop",
+  urban: "stroke-urban",
+};
 
 function CoverGrid({ mix, seed }: { mix: Record<Cls, number>; seed: number }) {
   const n = 28;
   const cells = useMemo(() => grid(mix, seed, n), [mix, seed]);
   return (
-    <svg viewBox={`0 0 ${n} ${n}`} className="block aspect-square w-full rounded-md" shapeRendering="crispEdges">
-      {cells.map((c, i) => <rect key={i} x={i % n} y={Math.floor(i / n)} width={1} height={1} className={FILL[c]} />)}
+    <svg
+      viewBox={`0 0 ${n} ${n}`}
+      className="block aspect-square w-full rounded-md"
+      shapeRendering="crispEdges"
+    >
+      {cells.map((c, i) => (
+        <rect key={i} x={i % n} y={Math.floor(i / n)} width={1} height={1} className={FILL[c]} />
+      ))}
     </svg>
   );
 }
 
-function History({ area, from, to, cursor }: { area: Area; from: number; to: number; cursor: number }) {
-  const W = 600, H = 180;
+function History({
+  area,
+  from,
+  to,
+  cursor,
+}: {
+  area: (typeof AREAS)[0];
+  from: number;
+  to: number;
+  cursor: number;
+}) {
+  const W = 600,
+    H = 180;
   const x = (y: number) => ((y - 1985) / 40) * W;
   const yv = (v: number) => H - (v / area.totalHa) * H;
+  const prodes = area.prodes ?? [];
+
   return (
     <svg viewBox={`0 0 ${W} ${H + 20}`} className="w-full">
-      <rect x={x(from)} y={0} width={x(to) - x(from)} height={H} className="fill-muted" />
+      <rect
+        x={x(from)}
+        y={0}
+        width={Math.max(1, x(to) - x(from))}
+        height={H}
+        className="fill-muted"
+      />
       {CLS.map((c) => (
-        <polyline key={c} fill="none" strokeWidth={2.5} className={STROKE[c]}
-          points={YEARS.map((y) => `${x(y)},${yv(mixAt(area, y)[c])}`).join(" ")} />
+        <polyline
+          key={c}
+          fill="none"
+          strokeWidth={2.5}
+          className={STROKE[c]}
+          points={YEARS.map((y) => `${x(y)},${yv(mixAt(area, y)[c])}`).join(" ")}
+        />
       ))}
-      {area.prodes.map((p) => <circle key={p.year} cx={x(p.year)} cy={H - 6} r={5} className="fill-destructive" />)}
-      <line x1={x(cursor)} x2={x(cursor)} y1={0} y2={H} className="stroke-foreground" strokeDasharray="3 3" />
+      {prodes.map((p) => (
+        <circle key={p.year} cx={x(p.year)} cy={H - 6} r={5} className="fill-destructive">
+          <title>{`PRODES ${p.year}: ${p.ha} ha suprimidos`}</title>
+        </circle>
+      ))}
+      <line
+        x1={x(cursor)}
+        x2={x(cursor)}
+        y1={0}
+        y2={H}
+        className="stroke-foreground"
+        strokeDasharray="3 3"
+      />
       {[1985, 1995, 2005, 2015, 2025].map((y) => (
-        <text key={y} x={x(y)} y={H + 16} textAnchor={y === 2025 ? "end" : y === 1985 ? "start" : "middle"} className="fill-muted-foreground text-[11px]">{y}</text>
+        <text
+          key={y}
+          x={x(y)}
+          y={H + 16}
+          textAnchor={y === 2025 ? "end" : y === 1985 ? "start" : "middle"}
+          className="fill-muted-foreground text-[11px]"
+        >
+          {y}
+        </text>
       ))}
     </svg>
   );
 }
 
 function Index() {
-  const [areaId, setAreaId] = useState(AREAS[0]!.id);
+  const [areaId, setAreaId] = useState(DEFAULT_AREA_ID);
   const [from, setFrom] = useState(2018);
   const [to, setTo] = useState(2025);
   const [cursor, setCursor] = useState(2025);
+  const [intendedUse, setIntendedUse] = useState<IntendedUse>("industrial_data_center");
+  const [activeTab, setActiveTab] = useState<"alertas" | "posse" | "ods" | "ia">("alertas");
   const [mounted, setMounted] = useState(false);
+
+  // Estado da Análise com IA
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState<AnalysisResult | null>(null);
+
   useEffect(() => setMounted(true), []);
 
-  const area = AREAS.find((a) => a.id === areaId)!;
-  const a = mixAt(area, from), b = mixAt(area, to), now = mixAt(area, cursor);
-  const prodesIn = area.prodes.filter((p) => p.year >= from && p.year <= to);
+  const area = AREAS.find((a) => a.id === areaId) || AREAS[0]!;
+  const [validFrom, validTo] = from <= to ? [from, to] : [to, from];
+
+  const a = mixAt(area, validFrom);
+  const b = mixAt(area, validTo);
+  const now = mixAt(area, cursor);
+
+  const lossPct = forestChangePct(area, validFrom, validTo);
+  const evaluation = useMemo(
+    () =>
+      evaluateArea({
+        area,
+        from: validFrom,
+        to: validTo,
+        forestChangePct: lossPct,
+        intendedUse,
+      }),
+    [area, validFrom, validTo, lossPct, intendedUse],
+  );
+
+  // Recarrega ou limpa IA ao trocar de área
+  useEffect(() => {
+    setAiResult(null);
+  }, [areaId, validFrom, validTo, intendedUse]);
+
+  const handleRunAiAnalysis = async () => {
+    setAiLoading(true);
+    try {
+      const res = await analyzeArea({
+        data: {
+          areaId: area.id,
+          from: validFrom,
+          to: validTo,
+          intendedUse,
+        },
+      });
+      setAiResult(res as AnalysisResult);
+      setActiveTab("ia");
+    } catch (err) {
+      console.error("Erro ao chamar IA:", err);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const statusCls =
+    evaluation.level === "vermelho"
+      ? "bg-destructive text-destructive-foreground font-semibold"
+      : evaluation.level === "amarelo"
+        ? "bg-amber-600 text-white font-semibold"
+        : evaluation.level === "normal"
+          ? "bg-primary text-primary-foreground font-semibold"
+          : "bg-muted text-muted-foreground border border-border";
+
+  const prodesIn = (area.prodes ?? []).filter((p) => p.year >= validFrom && p.year <= validTo);
   const prodesHa = prodesIn.reduce((s, p) => s + p.ha, 0);
-  const lossPct = a.forest ? ((b.forest - a.forest) / a.forest) * 100 : 0;
-  const status = lossPct <= -15 || prodesHa > 30 ? "Alto" : lossPct <= -5 || prodesHa > 0 ? "Moderado" : "Baixo";
-  const statusCls = status === "Alto" ? "bg-destructive text-destructive-foreground" : status === "Moderado" ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground";
 
   const findings = [
-    `Vegetação nativa passou de ${a.forest} ha (${from}) para ${b.forest} ha (${to}), variação de ${lossPct.toFixed(1)}%.`,
+    `Vegetação nativa passou de ${a.forest} ha (${validFrom}) para ${b.forest} ha (${validTo}), variação de ${lossPct.toFixed(1)}%.`,
     `Pastagem: ${a.pasture} → ${b.pasture} ha. Agricultura: ${a.crop} → ${b.crop} ha.`,
     prodesIn.length
-      ? `${prodesIn.length} registro(s) PRODES/INPE no período, somando ${prodesHa} ha de supressão (${prodesIn.map((p) => p.year).join(", ")}).`
-      : "Nenhum registro PRODES/INPE de supressão dentro da área no período.",
-    b.pasture > a.pasture && b.forest < a.forest ? "Principal transição observada: vegetação nativa → pastagem." : "Sem conversão relevante de vegetação nativa no período.",
+      ? `${prodesIn.length} registro(s) PRODES no período analisado, totalizando ${prodesHa} ha suprimidos.`
+      : area.prodes === undefined
+        ? "Base PRODES não consultada para este perímetro."
+        : "Nenhum registro de corte raso (PRODES) no período selecionado.",
+    b.pasture > a.pasture && b.forest < a.forest
+      ? "Transição primária detectada: vegetação nativa convertida em pastagem."
+      : "Sem padrão evidente de conversão em grande escala no intervalo.",
   ];
 
   return (
-    <main className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b bg-primary px-5 py-3 text-primary-foreground">
-        <div className="font-display text-xl">Território Vivo</div>
-        <div className="text-xs opacity-80">Piloto · Altamira, Pará</div>
+    <main className="flex min-h-screen flex-col bg-background text-foreground">
+      {/* Header Preservado e Enriquecido */}
+      <header className="flex flex-wrap items-center justify-between border-b bg-primary px-5 py-3 text-primary-foreground shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="font-display text-xl font-bold tracking-tight">Território Vivo</div>
+          <span className="rounded bg-primary-foreground/15 px-2 py-0.5 text-xs font-medium">
+            Due Diligence & Inteligência Territorial
+          </span>
+        </div>
+        <div className="flex items-center gap-3 text-xs opacity-90">
+          <span>Bioma Amazônia · Altamira, Pará</span>
+          <span className="hidden sm:inline opacity-60">|</span>
+          <span className="hidden sm:inline">Alinhado à Agenda 2030 ONU (ODS)</span>
+        </div>
       </header>
 
-      <div className="grid flex-1 lg:grid-cols-[300px_1fr]">
-        <aside className="space-y-6 border-r bg-card p-5">
+      <div className="grid flex-1 lg:grid-cols-[320px_1fr]">
+        {/* Barra Lateral / Sidebar de Filtros e Resumo */}
+        <aside className="space-y-5 border-r bg-card p-5">
+          {/* Seletor de Área */}
           <div>
-            <h2 className="text-lg">Área a verificar</h2>
-            <div className="mt-2 space-y-2">
-              {AREAS.map((x) => (
-                <button key={x.id} onClick={() => setAreaId(x.id)}
-                  className={`w-full rounded-md border p-3 text-left text-sm transition ${x.id === areaId ? "border-primary ring-2 ring-primary" : "hover:bg-muted"}`}>
-                  <div className="font-medium">{x.name}</div>
-                  <div className="text-xs text-muted-foreground">{x.where} · {x.totalHa} ha</div>
-                </button>
-              ))}
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">Área a verificar</h2>
+              <span className="text-[11px] text-muted-foreground">{AREAS.length} perímetros</span>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Também é possível clicar no polígono no mapa.</p>
+            <div className="mt-2 space-y-2">
+              {AREAS.map((x) => {
+                const isSelected = x.id === areaId;
+                return (
+                  <button
+                    key={x.id}
+                    onClick={() => setAreaId(x.id)}
+                    className={`w-full rounded-md border p-3 text-left text-sm transition ${
+                      isSelected
+                        ? "border-primary bg-primary/5 ring-2 ring-primary"
+                        : "hover:bg-muted/70"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-foreground">{x.name}</span>
+                      {x.embargoes && x.embargoes.length > 0 && (
+                        <span className="text-[10px] rounded bg-destructive/15 text-destructive px-1.5 py-0.5 font-medium">
+                          Embargo
+                        </span>
+                      )}
+                      {x.positives &&
+                        x.positives.length > 0 &&
+                        (!x.embargoes || x.embargoes.length === 0) && (
+                          <span className="text-[10px] rounded bg-emerald-600/15 text-emerald-700 px-1.5 py-0.5 font-medium">
+                            ODS
+                          </span>
+                        )}
+                      {!x.car && (
+                        <span className="text-[10px] rounded bg-muted text-muted-foreground px-1.5 py-0.5 font-medium">
+                          Sem dados
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {x.where} ·{" "}
+                      <strong className="font-medium text-foreground">{x.totalHa} ha</strong>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Geometria em Altamira (PA). Você também pode clicar diretamente sobre o polígono no
+              mapa.
+            </p>
           </div>
 
+          {/* Período de Comparação */}
           <div>
-            <h2 className="text-lg">Período de comparação</h2>
+            <h2 className="text-base font-semibold">Período de comparação</h2>
             <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-              {[["De", from, setFrom], ["Até", to, setTo]].map(([l, v, set]) => (
+              {[
+                ["De", from, setFrom],
+                ["Até", to, setTo],
+              ].map(([l, v, set]) => (
                 <label key={l as string} className="space-y-1">
                   <span className="text-xs text-muted-foreground">{l as string}</span>
-                  <select value={v as number} onChange={(e) => (set as (n: number) => void)(+e.target.value)}
-                    className="w-full rounded-md border bg-background px-2 py-1.5">
-                    {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+                  <select
+                    value={v as number}
+                    onChange={(e) => (set as (n: number) => void)(+e.target.value)}
+                    className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+                  >
+                    {YEARS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
                   </select>
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="rounded-md border p-4">
-            <div className="text-xs text-muted-foreground">Nível de atenção</div>
-            <span className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-medium ${statusCls}`}>{status}</span>
-            <p className="mt-2 text-xs text-muted-foreground">Indicador descritivo. Não declara legalidade.</p>
+          {/* Uso Pretendido na Due Diligence */}
+          <div>
+            <label className="space-y-1 block">
+              <span className="text-base font-semibold">Uso pretendido (Comprador)</span>
+              <p className="text-[11px] text-muted-foreground">
+                Cruza o histórico da área com os riscos para a sua atividade.
+              </p>
+              <select
+                value={intendedUse}
+                onChange={(e) => setIntendedUse(e.target.value as IntendedUse)}
+                className="mt-1.5 w-full rounded-md border bg-background px-2.5 py-1.5 text-sm font-medium"
+              >
+                <option value="industrial_data_center">Industrial / Data Center</option>
+                <option value="agropecuaria">Agropecuária Sustentável</option>
+                <option value="residencial">Desenvolvimento Residencial</option>
+                <option value="nao_informado">Não informado</option>
+              </select>
+            </label>
+          </div>
+
+          {/* Card de Nível de Atenção (Auditável) */}
+          <div className="rounded-md border p-4 bg-muted/30 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Classificação de Risco
+              </span>
+              <span className="text-[10px] text-muted-foreground">Auditável</span>
+            </div>
+
+            <div>
+              <span
+                className={`inline-block rounded-full px-3 py-1 text-xs uppercase tracking-wider ${statusCls}`}
+              >
+                {LEVEL_LABEL[evaluation.level]}
+              </span>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">{evaluation.summary}</p>
+
+            {/* Fontes consultadas */}
+            <div className="pt-2 border-t text-[11px] text-muted-foreground">
+              <div className="font-medium text-foreground mb-1">
+                Bases cruzadas neste perímetro:
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {evaluation.consulted.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded bg-background border px-1.5 py-0.5 text-[10px]"
+                    title={`${SOURCES[s].org} (${SOURCES[s].status === "real" ? "Fonte Real" : "Dado Simulado"})`}
+                  >
+                    {SOURCES[s].name.split(" ")[0]}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Botão para Acionar IA Integrada */}
+          <div>
+            <button
+              onClick={handleRunAiAnalysis}
+              disabled={aiLoading}
+              className="w-full rounded-md bg-foreground text-background py-2.5 px-3 text-xs font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+            >
+              {aiLoading ? (
+                <>
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                  Consultando Agente IA...
+                </>
+              ) : (
+                <>
+                  <span>✦</span>
+                  <span>Gerar Análise Integrada com IA</span>
+                </>
+              )}
+            </button>
+            <p className="mt-1 text-[10px] text-center text-muted-foreground">
+              Azure OpenAI GPT · Explicação e cruzamento com salvaguardas
+            </p>
           </div>
         </aside>
 
+        {/* Área Central / Conteúdo Principal */}
         <section className="space-y-5 p-5">
+          {/* Linha 1: Mapa Satélite + Grade de Cobertura */}
           <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-            <div className="overflow-hidden rounded-md border">
-              <div className="border-b bg-card px-4 py-2 text-sm">Imagem de satélite atual · {area.name}</div>
+            <div className="overflow-hidden rounded-md border bg-card">
+              <div className="flex items-center justify-between border-b bg-card px-4 py-2 text-sm">
+                <span className="font-medium text-foreground">
+                  Imagem de satélite atual · {area.name}
+                </span>
+                <span className="text-[11px] rounded bg-primary/10 text-primary px-2 py-0.5 font-medium">
+                  Mosaico Esri World Imagery (Real)
+                </span>
+              </div>
               <div className="h-[380px]">
                 {mounted && (
-                  <Suspense fallback={<div className="h-full bg-muted" />}>
-                    <SatMap polygons={AREAS.map((x) => ({ id: x.id, coords: x.coords }))} selected={areaId} onSelect={setAreaId} />
+                  <Suspense
+                    fallback={
+                      <div className="h-full bg-muted flex items-center justify-center text-sm text-muted-foreground">
+                        Carregando mapa...
+                      </div>
+                    }
+                  >
+                    <SatMap
+                      polygons={AREAS.map((x) => ({ id: x.id, coords: x.coords }))}
+                      selected={areaId}
+                      onSelect={setAreaId}
+                    />
                   </Suspense>
                 )}
               </div>
             </div>
 
-            <div className="rounded-md border bg-card p-4">
-              <div className="flex items-baseline justify-between">
-                <h3 className="text-lg">Cobertura em {cursor}</h3>
-                <span className="text-xs text-muted-foreground">MapBiomas 30 m</span>
+            <div className="rounded-md border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between">
+                  <h3 className="text-base font-semibold">Cobertura em {cursor}</h3>
+                  <span className="text-xs text-muted-foreground">
+                    Série temporal (Demonstração)
+                  </span>
+                </div>
+                <div className="mt-3 max-w-[280px] mx-auto">
+                  <CoverGrid mix={now} seed={area.seed} />
+                </div>
+                <input
+                  type="range"
+                  min={1985}
+                  max={2025}
+                  value={cursor}
+                  onChange={(e) => setCursor(+e.target.value)}
+                  className="mt-3 w-full accent-primary cursor-pointer"
+                />
               </div>
-              <div className="mt-3"><CoverGrid mix={now} seed={area.seed} /></div>
-              <input type="range" min={1985} max={2025} value={cursor} onChange={(e) => setCursor(+e.target.value)} className="mt-3 w-full accent-primary" />
-              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+
+              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs pt-2 border-t">
                 {CLS.map((c) => (
                   <div key={c} className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-sm ${BG[c]}`} />{LABEL[c]}</span>
-                    <span className="tabular-nums">{now[c]} ha</span>
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <i className={`h-2.5 w-2.5 rounded-sm ${BG[c]}`} />
+                      {LABEL[c]}
+                    </span>
+                    <span className="tabular-nums font-medium text-foreground">{now[c]} ha</span>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
+          {/* Linha 2: Histórico 1985–2025 + Análise Descritiva */}
           <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
             <div className="rounded-md border bg-card p-4">
               <div className="flex items-baseline justify-between">
-                <h3 className="text-lg">Histórico 1985–2025</h3>
-                <span className="text-xs text-muted-foreground">faixa cinza = período escolhido · ● PRODES</span>
+                <div>
+                  <h3 className="text-base font-semibold">Histórico de Uso da Terra (1985–2025)</h3>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    Faixa cinza = período de {validFrom} a {validTo} · Círculos vermelhos = Alertas
+                    PRODES
+                  </div>
+                </div>
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  Total: {area.totalHa} ha
+                </span>
               </div>
-              <div className="mt-3"><History area={area} from={from} to={to} cursor={cursor} /></div>
+              <div className="mt-3">
+                <History area={area} from={validFrom} to={validTo} cursor={cursor} />
+              </div>
             </div>
 
-            <div className="rounded-md border bg-card p-4">
-              <h3 className="text-lg">Análise {from}–{to}</h3>
-              <ul className="mt-2 space-y-2 text-sm">
-                {findings.map((f) => <li key={f} className="border-l-2 border-accent pl-3">{f}</li>)}
-              </ul>
+            <div className="rounded-md border bg-card p-4 flex flex-col justify-between">
+              <div>
+                <h3 className="text-base font-semibold">
+                  Destaques do Período ({validFrom}–{validTo})
+                </h3>
+                <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
+                  {findings.map((f, i) => (
+                    <li
+                      key={i}
+                      className="border-l-2 border-primary/60 pl-2.5 py-0.5 leading-relaxed"
+                    >
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-3 pt-2 border-t text-[11px] text-muted-foreground flex items-center justify-between">
+                <span>Variação de floresta nativa:</span>
+                <span
+                  className={`font-semibold ${lossPct < -5 ? "text-destructive" : "text-foreground"}`}
+                >
+                  {lossPct.toFixed(1)}%
+                </span>
+              </div>
             </div>
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            Protótipo: imagem de satélite real (Esri); cobertura, histórico e registros PRODES são simulados até a integração com MapBiomas, Sentinel-2 e INPE/TerraBrasilis.
-          </p>
+          {/* Linha 3: Painel Multidimensional de Due Diligence (Abas Organizadoras) */}
+          <div className="rounded-md border bg-card overflow-hidden shadow-sm">
+            {/* Cabeçalho das Abas */}
+            <div className="flex flex-wrap border-b bg-muted/40 px-3 pt-2 gap-1">
+              <button
+                onClick={() => setActiveTab("alertas")}
+                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                  activeTab === "alertas"
+                    ? "border-primary bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                🚨 Alertas e Indícios ({evaluation.alerts.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("posse")}
+                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                  activeTab === "posse"
+                    ? "border-primary bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                📜 Histórico de Posse & Atividades
+              </button>
+              <button
+                onClick={() => setActiveTab("ods")}
+                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                  activeTab === "ods"
+                    ? "border-primary bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                🌱 Práticas Positivas & ODS
+              </button>
+              <button
+                onClick={() => setActiveTab("ia")}
+                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                  activeTab === "ia"
+                    ? "border-primary bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                ✦ Parecer Integrado da IA {aiResult ? "(Gerado)" : ""}
+              </button>
+            </div>
+
+            {/* Conteúdo da Aba 1: Alertas e Riscos */}
+            {activeTab === "alertas" && (
+              <div className="p-5 space-y-4">
+                <div className="flex items-center justify-between text-xs text-muted-foreground border-b pb-2">
+                  <span>
+                    Detalhamento dos alertas gerados por regras auditáveis cruzando bases
+                    governamentais e não governamentais.
+                  </span>
+                  <span>{evaluation.alerts.length} indício(s) registrado(s)</span>
+                </div>
+
+                {evaluation.alerts.length === 0 ? (
+                  <div className="py-8 text-center text-sm text-muted-foreground space-y-2">
+                    <div className="text-2xl">✓</div>
+                    <div className="font-medium text-foreground">
+                      Nenhuma irregularidade encontrada nas fontes consultadas
+                    </div>
+                    <p className="max-w-md mx-auto text-xs">
+                      Não foram identificados registros negativos de desmatamento, embargos ou
+                      inconsistências cadastrais para este perímetro no período selecionado.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {evaluation.alerts.map((al) => {
+                      const isRed = al.level === "vermelho";
+                      return (
+                        <div
+                          key={al.id}
+                          className={`rounded-md border p-3.5 text-xs transition ${
+                            isRed
+                              ? "border-destructive/30 bg-destructive/5"
+                              : "border-amber-500/30 bg-amber-500/5"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  isRed
+                                    ? "bg-destructive text-destructive-foreground"
+                                    : "bg-amber-600 text-white"
+                                }`}
+                              >
+                                {al.level}
+                              </span>
+                              <span className="font-semibold text-foreground text-sm">
+                                {al.title}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-medium border ${
+                                  al.kind === "fato"
+                                    ? "bg-primary/10 border-primary/20 text-primary"
+                                    : "bg-muted border-border text-muted-foreground"
+                                }`}
+                              >
+                                {al.kind === "fato" ? "Registro (Fato)" : "Hipótese de Risco"}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                Confiança: {al.confidence}
+                              </span>
+                            </div>
+                          </div>
+
+                          <p className="text-muted-foreground leading-relaxed mb-2">{al.detail}</p>
+
+                          <div className="flex flex-wrap items-center justify-between pt-2 border-t border-border/50 text-[11px]">
+                            <div className="font-mono text-foreground/80">
+                              <strong>Evidência:</strong> {al.evidence}
+                            </div>
+                            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                              <span>Fontes:</span>
+                              {al.sourceIds.map((s) => (
+                                <span key={s} className="rounded bg-background px-1 py-0.5 border">
+                                  {SOURCES[s].name.split(" ")[0]}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Conteúdo da Aba 2: Histórico de Posse e Atividades */}
+            {activeTab === "posse" && (
+              <div className="p-5 space-y-4">
+                <div className="text-xs text-muted-foreground border-b pb-2">
+                  Histórico dominial e atividades econômicas desenvolvidas no perímetro. Auxilia a
+                  prevenir fraudes documentais e passivos ocultos de solo ou água.
+                </div>
+
+                {!area.owners || area.owners.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground">
+                    Cadeia dominial não disponível para este perímetro no conjunto de dados.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {area.owners.map((owner, idx) => {
+                      const act = ACTIVITY_INFO[owner.activity];
+                      const hasConcern =
+                        act.category === "passivo" || act.category === "exploracao";
+                      return (
+                        <div
+                          key={owner.id}
+                          className="rounded-md border p-3.5 bg-background text-xs space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-sm text-foreground">
+                                {owner.name}
+                              </span>
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                {owner.kind === "pessoa_juridica" ? "PJ" : "PF"}
+                              </span>
+                            </div>
+                            <span className="text-xs font-mono font-medium text-foreground">
+                              {owner.fromYear} → {owner.toYear ?? "Presente"}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground">Atividade declarada:</span>
+                            <span className="font-medium text-foreground">{act.label}</span>
+                            {hasConcern && (
+                              <span className="rounded bg-amber-500/15 text-amber-700 text-[10px] px-1.5 py-0.5 font-medium">
+                                {act.category === "passivo"
+                                  ? "Risco de Passivo em Solo/Água"
+                                  : "Exige Licenciamento"}
+                              </span>
+                            )}
+                          </div>
+
+                          {hasConcern && (
+                            <div className="rounded bg-muted/40 p-2.5 text-[11px] text-muted-foreground space-y-1">
+                              <div>
+                                <strong className="text-foreground">Atenção ao contexto:</strong>{" "}
+                                {act.concern}
+                              </div>
+                              <div>
+                                <strong className="text-foreground">Recomendação técnica:</strong>{" "}
+                                {act.recommendation}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {area.laborRecords && area.laborRecords.length > 0 && (
+                      <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs space-y-1">
+                        <div className="font-semibold text-destructive flex items-center gap-1.5">
+                          <span>⚠</span> Registro Trabalhista Vinculado à Cadeia de Posse
+                        </div>
+                        {area.laborRecords.map((l, i) => (
+                          <div key={i} className="text-muted-foreground">
+                            Ano {l.year}: {l.description}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Conteúdo da Aba 3: Aspectos Positivos & ODS */}
+            {activeTab === "ods" && (
+              <div className="p-5 space-y-4">
+                <div className="text-xs text-muted-foreground border-b pb-2">
+                  Reconhecimento de boas práticas socioambientais e conformidade com os Objetivos de
+                  Desenvolvimento Sustentável (ODS da ONU · Agenda 2030).
+                </div>
+
+                {!area.positives || area.positives.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground">
+                    Nenhum programa ou aspecto positivo cadastrado para este perímetro até o
+                    momento.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {area.positives.map((pos) => (
+                      <div
+                        key={pos.id}
+                        className="rounded-md border border-emerald-600/30 bg-emerald-600/5 p-3.5 text-xs space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-emerald-800 text-sm">
+                            Iniciativa Positiva Identificada
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            Confiança: {pos.confidence}
+                          </span>
+                        </div>
+
+                        <p className="text-foreground/90 leading-relaxed">{pos.text}</p>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-emerald-600/20">
+                          <span className="text-[11px] text-muted-foreground mr-1">
+                            ODS Contempladas:
+                          </span>
+                          {pos.ods.map((num) => (
+                            <span
+                              key={num}
+                              className="rounded bg-emerald-700 text-white font-bold px-2 py-0.5 text-[10px]"
+                            >
+                              ODS {num}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Conteúdo da Aba 4: Análise com IA */}
+            {activeTab === "ia" && (
+              <div className="p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between border-b pb-2 text-xs">
+                  <div className="text-muted-foreground">
+                    Interpretação contextual realizada pelo agente de IA (Microsoft Azure OpenAI).
+                  </div>
+                  {aiResult && (
+                    <span className="rounded bg-primary/10 text-primary px-2 py-0.5 font-medium text-[11px]">
+                      Provedor:{" "}
+                      {aiResult.provider === "azure"
+                        ? "Azure OpenAI"
+                        : aiResult.provider === "openai"
+                          ? "OpenAI GPT"
+                          : "Regras Auditáveis"}
+                    </span>
+                  )}
+                </div>
+
+                {!aiResult && !aiLoading && (
+                  <div className="py-8 text-center space-y-3">
+                    <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                      O agente de inteligência artificial cruza os fatos levantados (alertas, dados
+                      do CAR, histórico de posse e atividade pretendida) para produzir um parecer
+                      executivo de due diligence.
+                    </p>
+                    <button
+                      onClick={handleRunAiAnalysis}
+                      className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:opacity-90 transition"
+                    >
+                      Gerar Parecer de IA Agora
+                    </button>
+                  </div>
+                )}
+
+                {aiLoading && (
+                  <div className="py-10 text-center space-y-3">
+                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    <div className="text-xs text-muted-foreground">
+                      Analisando fatos, verificando fontes e gerando parecer executivo...
+                    </div>
+                  </div>
+                )}
+
+                {aiResult && !aiLoading && (
+                  <div className="space-y-4 text-xs">
+                    {/* Aviso / Notificação caso tenha ocorrido fallback */}
+                    {aiResult.notice && (
+                      <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-800">
+                        {aiResult.notice}
+                      </div>
+                    )}
+
+                    {/* Resumo Executivo */}
+                    <div className="rounded-md border p-3.5 bg-background space-y-1">
+                      <div className="font-semibold text-foreground text-sm">
+                        Resumo da Avaliação
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        {aiResult.analysis.summary}
+                      </p>
+                    </div>
+
+                    {/* Fatos e Hipóteses interpretados */}
+                    {aiResult.analysis.findings.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="font-semibold text-foreground text-xs uppercase tracking-wider">
+                          Interpretação e Correlações
+                        </div>
+                        {aiResult.analysis.findings.map((f, i) => (
+                          <div
+                            key={i}
+                            className="rounded border p-2.5 bg-background flex items-start gap-2"
+                          >
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase shrink-0 mt-0.5 ${
+                                f.type === "fato"
+                                  ? "bg-primary/10 text-primary"
+                                  : "bg-amber-500/15 text-amber-800"
+                              }`}
+                            >
+                              {f.type}
+                            </span>
+                            <div className="flex-1 text-muted-foreground leading-relaxed">
+                              {f.text}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Próximos Passos Recomendados */}
+                    {aiResult.analysis.nextSteps.length > 0 && (
+                      <div className="rounded-md border p-3 bg-muted/20 space-y-1.5">
+                        <div className="font-semibold text-foreground">
+                          Próximos Passos Recomendados
+                        </div>
+                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground text-[11px]">
+                          {aiResult.analysis.nextSteps.map((step, i) => (
+                            <li key={i}>{step}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Limitações e Transparência */}
+                    {aiResult.analysis.limitations && (
+                      <div className="text-[10px] text-muted-foreground border-t pt-2">
+                        <strong>Transparência & Salvaguardas:</strong>{" "}
+                        {aiResult.analysis.limitations}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Linha 4: Perspectiva de Longo Prazo e Redução da Dívida de Carbono (Feedback da Mentora) */}
+          <div className="rounded-md border bg-card p-4 space-y-3">
+            <div className="flex items-center justify-between border-b pb-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Perspectiva de Longo Prazo & Redução da Dívida de Carbono (3 a 5 anos)
+              </h3>
+              <span className="text-[11px] rounded bg-primary/10 text-primary px-2 py-0.5 font-medium">
+                Metas do Projeto
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3 text-xs">
+              <div className="rounded border p-3 bg-background/50 space-y-1">
+                <div className="font-semibold text-foreground">Redução da Dívida de Carbono</div>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Ao antecipar passivos e expor fraudes antes de negociações, o sistema desestimula
+                  a compra de áreas desmatadas ilegalmente, estrangulando o incentivo econômico da
+                  degradação na Amazônia.
+                </p>
+              </div>
+
+              <div className="rounded border p-3 bg-background/50 space-y-1">
+                <div className="font-semibold text-foreground">
+                  Integração com Sensores IoT (ESP32)
+                </div>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Arquitetura concebida para receber telemetria direta de microcontroladores
+                  (temperatura, umidade e qualidade do solo) em campo, complementando dados orbitais
+                  com validação in loco.
+                </p>
+              </div>
+
+              <div className="rounded border p-3 bg-background/50 space-y-1">
+                <div className="font-semibold text-foreground">
+                  Escalabilidade para Biomas Nacionais
+                </div>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Piloto focado na Amazônia (Altamira/PA), com estrutura de regras e cruzamento
+                  pronta para expansão futura ao Cerrado, Caatinga e Mata Atlântica.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Rodapé Honesto de Fontes */}
+          <footer className="pt-2 text-[11px] text-muted-foreground border-t space-y-1">
+            <p>
+              <strong>Território Vivo (MVP Hackathon ONU):</strong> Base cartográfica e imagens
+              orbitais reais fornecidas por Esri World Imagery. As séries temporais de cobertura e
+              os registros cadastrais (CAR, PRODES, IBAMA, MTE, SIGEF) são fictícios e rotulados
+              como demonstração até a conexão com as APIs oficiais do SICAR, TerraBrasilis e
+              MapBiomas.
+            </p>
+          </footer>
         </section>
       </div>
     </main>
