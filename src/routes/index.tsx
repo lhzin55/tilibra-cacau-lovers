@@ -487,7 +487,7 @@ function Index() {
 
                 {/* Badge flutuante indicativo de sincronização temporal */}
                 <div className="absolute top-3 left-3 z-[500] pointer-events-none">
-                  <div className="rounded-md bg-background/90 backdrop-blur-sm border px-2.5 py-1 text-[11px] shadow-sm flex items-center gap-2">
+                  <div className="rounded-md bg-background/90 backdrop-blur-sm border px-3 py-1.5 text-xs shadow-md flex items-center gap-2.5">
                     <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span>
                       Sensor Orbital · <strong>{cursor}</strong>
@@ -498,7 +498,7 @@ function Index() {
               </div>
 
               {/* Banner explicativo de Reconstituição Temporal */}
-              <div className="border-t bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+              <div className="border-t bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <strong className="text-foreground">Reconstituição Orbital ({cursor}):</strong>{" "}
                   {nativaPctNow >= 80 ? (
@@ -544,7 +544,7 @@ function Index() {
                     <button
                       key={y}
                       onClick={() => setCursor(y)}
-                      className={`flex-1 py-1 text-xs rounded border transition font-mono ${
+                      className={`flex-1 py-1.5 text-sm font-bold rounded border transition font-mono ${
                         cursor === y
                           ? "bg-primary text-primary-foreground font-bold border-primary shadow-sm"
                           : "bg-muted/40 hover:bg-muted text-muted-foreground"
@@ -678,7 +678,7 @@ function Index() {
             <div className="flex flex-wrap border-b bg-muted/40 px-3 pt-2 gap-1">
               <button
                 onClick={() => setActiveTab("alertas")}
-                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                className={`px-4 py-2.5 text-sm font-semibold rounded-t transition border-b-2 ${
                   activeTab === "alertas"
                     ? "border-primary bg-card text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -688,7 +688,7 @@ function Index() {
               </button>
               <button
                 onClick={() => setActiveTab("posse")}
-                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                className={`px-4 py-2.5 text-sm font-semibold rounded-t transition border-b-2 ${
                   activeTab === "posse"
                     ? "border-primary bg-card text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -698,7 +698,7 @@ function Index() {
               </button>
               <button
                 onClick={() => setActiveTab("ods")}
-                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                className={`px-4 py-2.5 text-sm font-semibold rounded-t transition border-b-2 ${
                   activeTab === "ods"
                     ? "border-primary bg-card text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -708,7 +708,7 @@ function Index() {
               </button>
               <button
                 onClick={() => setActiveTab("ia")}
-                className={`px-3 py-2 text-xs font-semibold rounded-t transition border-b-2 ${
+                className={`px-4 py-2.5 text-sm font-semibold rounded-t transition border-b-2 ${
                   activeTab === "ia"
                     ? "border-primary bg-card text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -764,7 +764,7 @@ function Index() {
                               >
                                 {al.level}
                               </span>
-                              <span className="font-semibold text-foreground text-sm">
+                              <span className="font-bold text-foreground text-base">
                                 {al.title}
                               </span>
                             </div>
@@ -784,7 +784,7 @@ function Index() {
                             </div>
                           </div>
 
-                          <p className="text-muted-foreground leading-relaxed mb-2">{al.detail}</p>
+                          <p className="text-sm text-foreground/90 leading-relaxed mb-2">{al.detail}</p>
 
                           <div className="flex flex-wrap items-center justify-between pt-2 border-t border-border/50 text-[11px]">
                             <div className="font-mono text-foreground/80">
@@ -832,7 +832,7 @@ function Index() {
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-sm text-foreground">
+                              <span className="font-bold text-base text-foreground">
                                 {owner.name}
                               </span>
                               <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
@@ -910,7 +910,7 @@ function Index() {
                         className="rounded-md border border-emerald-600/30 bg-emerald-600/5 p-3.5 text-xs space-y-2"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-emerald-800 text-sm">
+                          <span className="font-bold text-emerald-800 text-base">
                             Iniciativa Positiva Identificada
                           </span>
                           <span className="text-[10px] text-muted-foreground">
@@ -918,7 +918,7 @@ function Index() {
                           </span>
                         </div>
 
-                        <p className="text-foreground/90 leading-relaxed">{pos.text}</p>
+                        <p className="text-sm text-foreground/90 leading-relaxed">{pos.text}</p>
 
                         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-emerald-600/20">
                           <span className="text-[11px] text-muted-foreground mr-1">
@@ -949,7 +949,7 @@ function Index() {
                     Foundry).
                   </div>
                   {aiResult && (
-                    <span className="rounded bg-primary/10 text-primary px-2 py-0.5 font-medium text-[11px]">
+                    <span className="rounded bg-primary/10 text-primary px-2.5 py-1 font-semibold text-xs">
                       Provedor:{" "}
                       {aiResult.provider === "azure"
                         ? "Azure AI Foundry"
@@ -997,10 +997,10 @@ function Index() {
 
                     {/* Resumo Executivo */}
                     <div className="rounded-md border p-3.5 bg-background space-y-1">
-                      <div className="font-semibold text-foreground text-sm">
+                      <div className="font-bold text-foreground text-base">
                         Resumo da Avaliação
                       </div>
-                      <p className="text-muted-foreground leading-relaxed">
+                      <p className="text-sm text-foreground/90 leading-relaxed font-normal">
                         {aiResult.analysis.summary}
                       </p>
                     </div>
@@ -1008,7 +1008,7 @@ function Index() {
                     {/* Fatos e Hipóteses interpretados */}
                     {aiResult.analysis.findings.length > 0 && (
                       <div className="space-y-2">
-                        <div className="font-semibold text-foreground text-xs uppercase tracking-wider">
+                        <div className="font-bold text-foreground text-sm uppercase tracking-wider">
                           Interpretação e Correlações
                         </div>
                         {aiResult.analysis.findings.map((f, i) => (
@@ -1017,7 +1017,7 @@ function Index() {
                             className="rounded border p-2.5 bg-background flex items-start gap-2"
                           >
                             <span
-                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase shrink-0 mt-0.5 ${
+                              className={`rounded px-2 py-0.5 text-xs font-bold uppercase shrink-0 mt-0.5 ${
                                 f.type === "fato"
                                   ? "bg-primary/10 text-primary"
                                   : "bg-amber-500/15 text-amber-800"
@@ -1025,7 +1025,7 @@ function Index() {
                             >
                               {f.type}
                             </span>
-                            <div className="flex-1 text-muted-foreground leading-relaxed">
+                            <div className="flex-1 text-sm text-foreground/90 leading-relaxed">
                               {f.text}
                             </div>
                           </div>
@@ -1036,10 +1036,10 @@ function Index() {
                     {/* Próximos Passos Recomendados */}
                     {aiResult.analysis.nextSteps.length > 0 && (
                       <div className="rounded-md border p-3 bg-muted/20 space-y-1.5">
-                        <div className="font-semibold text-foreground">
+                        <div className="text-sm font-bold text-foreground">
                           Próximos Passos Recomendados
                         </div>
-                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground text-[11px]">
+                        <ul className="list-disc pl-4 space-y-1.5 text-sm text-foreground/90 leading-relaxed">
                           {aiResult.analysis.nextSteps.map((step, i) => (
                             <li key={i}>{step}</li>
                           ))}
@@ -1049,7 +1049,7 @@ function Index() {
 
                     {/* Limitações e Transparência */}
                     {aiResult.analysis.limitations && (
-                      <div className="text-[10px] text-muted-foreground border-t pt-2">
+                      <div className="text-xs text-muted-foreground border-t pt-2 leading-relaxed">
                         <strong>Transparência & Salvaguardas:</strong>{" "}
                         {aiResult.analysis.limitations}
                       </div>
@@ -1058,50 +1058,6 @@ function Index() {
                 )}
               </div>
             )}
-          </div>
-
-          {/* Linha 4: Perspectiva de Longo Prazo e Redução da Dívida de Carbono (Feedback da Mentora) */}
-          <div className="rounded-md border bg-card p-4 space-y-3">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Perspectiva de Longo Prazo & Redução da Dívida de Carbono (3 a 5 anos)
-              </h3>
-              <span className="text-[11px] rounded bg-primary/10 text-primary px-2 py-0.5 font-medium">
-                Metas do Projeto
-              </span>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3 text-xs">
-              <div className="rounded border p-3 bg-background/50 space-y-1">
-                <div className="font-semibold text-foreground">Redução da Dívida de Carbono</div>
-                <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  Ao antecipar passivos e expor fraudes antes de negociações, o sistema desestimula
-                  a compra de áreas desmatadas ilegalmente, estrangulando o incentivo econômico da
-                  degradação na Amazônia.
-                </p>
-              </div>
-
-              <div className="rounded border p-3 bg-background/50 space-y-1">
-                <div className="font-semibold text-foreground">
-                  Integração com Sensores IoT (ESP32)
-                </div>
-                <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  Arquitetura concebida para receber telemetria direta de microcontroladores
-                  (temperatura, umidade e qualidade do solo) em campo, complementando dados orbitais
-                  com validação in loco.
-                </p>
-              </div>
-
-              <div className="rounded border p-3 bg-background/50 space-y-1">
-                <div className="font-semibold text-foreground">
-                  Escalabilidade para Biomas Nacionais
-                </div>
-                <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  Piloto focado na Amazônia (Altamira/PA), com estrutura de regras e cruzamento
-                  pronta para expansão futura ao Cerrado, Caatinga e Mata Atlântica.
-                </p>
-              </div>
-            </div>
           </div>
 
           {/* Rodapé Honesto de Fontes */}

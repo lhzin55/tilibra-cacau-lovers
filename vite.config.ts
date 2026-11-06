@@ -20,7 +20,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     server: {
-      port: Number(process.env.PORT) || 3000,
+      port: Number(process.env["PORT"]) || 3000,
     },
     plugins: [
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
