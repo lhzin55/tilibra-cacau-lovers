@@ -1,0 +1,34 @@
+name: Preparar exportacao PDF
+on:
+  push:
+    branches: [feat/relatorio-pdf-rodape-final]
+permissions:
+  contents: write
+jobs:
+  format-and-lock:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/relatorio-pdf-rodape-final
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Atualizar arquivo de dependencias
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Instalar para executar Prettier
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Padronizar formatacao
+        run: npx prettier --write src/lib/report-pdf.ts src/routes/index.tsx src/styles.css package.json README.md
+      - name: Gravar alteracoes de preparo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json src/lib/report-pdf.ts src/routes/index.tsx src/styles.css package.json README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: atualizar lockfile e formatar gerador PDF"
+            git push origin HEAD:feat/relatorio-pdf-rodape-final
+          fi
