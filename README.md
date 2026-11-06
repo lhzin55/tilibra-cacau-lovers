@@ -1,153 +1,228 @@
-# Território Vivo 🌳🔍
+# Forest Trace IA 🌳🔎
 
-> **Due Diligence e Inteligência Territorial na Amazônia**  
-> Verificação preditiva e contextual de histórico ambiental, dominial e riscos antes de comprar, financiar ou contratar imóveis rurais.  
-> _Projeto desenvolvido para o Hackathon ONU · Alinhado à Agenda 2030 (ODS)._
+**Inteligência Territorial na Amazônia**  
+Plataforma de apoio à auditoria ambiental e territorial, à due diligence de imóveis rurais e à prevenção de riscos socioambientais.
 
----
+> **Status: MVP demonstrativo em desenvolvimento.** As imagens históricas de satélite são reais, mas os perímetros, a evolução da cobertura, os registros cadastrais, a cadeia de posse e vários alertas são **simulados**. O sistema **ainda não certifica conformidade legal** nem consulta automaticamente todos os órgãos oficiais.
 
-## 📌 Visão Geral (Overview)
+## 1. O problema
 
-O **Território Vivo** é uma plataforma que cruza múltiplas fontes governamentais e não governamentais para responder uma pergunta crítica: **o que realmente aconteceu nesta propriedade antes da negociação?**
+Empresas brasileiras e multinacionais compram, financiam ou operam propriedades rurais, projetos agropecuários, áreas de mineração e concessões florestais. Antes e depois de uma negociação, precisam examinar documentos extensos e verificar obrigações ambientais e territoriais, muitas vezes dispersas entre instituições e sistemas diferentes.
 
-Diferente de sistemas que apenas mostram se há uma queimada recente, o Território Vivo avalia o **contexto histórico e dominial completo**, identificando:
+Embora já existam órgãos oficiais e bases públicas importantes — como **SICAR/CAR, INPE/PRODES, MapBiomas, IBAMA e INCRA/SIGEF** — reunir as informações, interpretar o histórico de uma propriedade e confrontar as declarações com evidências pode exigir grande esforço técnico e jurídico.
 
-- Supressão de vegetação nativa acumulada (PRODES/INPE) e evolução de cobertura (1985–2025).
-- Histórico de proprietários e atividades econômicas anteriores (ex.: indústria química que pode deixar passivo oculto no solo).
-- Embargos ambientais vigentes ou passados (IBAMA).
-- Inconsistências cadastrais no CAR (divergência entre área medida no polígono e área autodeclarada).
-- Presença de proprietários em cadastros trabalhistas (MTE).
-- Reconhecimento de boas práticas socioambientais e alinhamento às **ODS (Objetivos de Desenvolvimento Sustentável da ONU)**.
-- **Parecer contextual gerado por Inteligência Artificial (Microsoft Azure OpenAI / GPT)** com salvaguardas anti-alucinação e diferenciação entre fatos e hipóteses.
+A oportunidade do Forest Trace IA é **facilitar esse cruzamento e tornar os riscos visíveis antes de uma decisão**. O objetivo futuro é automatizar verificações autorizadas, com rastreabilidade das fontes, sem substituir os órgãos competentes.
 
----
+## 2. Nossa solução
 
-## 🚀 Como Executar Localmente (Standalone, sem dependência externa)
+O **Forest Trace IA** foi concebido como uma plataforma para **verificação de conformidade ambiental e territorial antes da compra, venda, financiamento ou exploração de uma área**, com possibilidade futura de monitoramento contínuo após a operação.
 
-O projeto é 100% independente, não exige login e roda em qualquer máquina com **Node.js >= 20.12**.
+Em sua visão completa, o usuário cadastra o perímetro da propriedade, anexa ou informa documentos relevantes e recebe alertas, evidências históricas e um relatório explicável. **No MVP atual**, o usuário seleciona **quatro áreas fictícias de demonstração** em Altamira (PA); o cadastro livre de imóveis, a validação documental em tempo real e o monitoramento automatizado ainda fazem parte do roadmap.
 
-### 1. Clonar o repositório
+### Como seria uma auditoria completa
 
-```bash
+Imagine uma empresa interessada em adquirir uma fazenda de **5.000 hectares no Pará**:
+
+| Etapa | Verificação pretendida | Possível inconsistência |
+| --- | --- | --- |
+| **1. Validação territorial** | Comparar perímetro, matrícula, memorial descritivo e referências fundiárias | Sobreposição de imóveis ou divergência de hectares |
+| **2. Análise ambiental** | Comparar imagens de satélite e séries oficiais de cobertura | Indícios de supressão ou mudança no uso da terra |
+| **3. Reserva Legal e APP** | Localizar áreas protegidas e confrontá-las com a ocupação | Uso incompatível com restrições aplicáveis |
+| **4. Regularidade documental** | Verificar CAR, autorizações e licenças pertinentes à atividade | Registro inconsistente ou documento ausente |
+| **5. Restrições ambientais** | Consultar embargos e outras áreas com proteção legal | Interseção com área embargada ou protegida |
+| **6. Acompanhamento** | Repetir verificações após a aquisição | Novos alertas, mudanças na cobertura ou pendências |
+
+**Importante:** essa tabela descreve o **fluxo planejado para a plataforma completa**, não seis integrações oficiais já disponíveis.
+
+## 3. Contexto legal — exemplos ilustrativos
+
+### Reserva Legal na Amazônia Legal
+
+O **Código Florestal (Lei nº 12.651/2012, art. 12)** prevê, **como regra geral**, Reserva Legal de **80% para imóveis situados em área de florestas na Amazônia Legal**. A lei estabelece percentuais distintos para outras formações vegetais, além de hipóteses específicas, disposições de transição e exceções legais.
+
+**Exemplo didático:** uma propriedade hipotética de **1.000 hectares** situada integralmente em área de floresta na Amazônia Legal pode ter, como referência geral:
+
+- **800 hectares** destinados à Reserva Legal (80%);
+- **200 hectares** restantes (20%), que **não são automaticamente liberados** para qualquer uso: ainda se aplicam regras de APP, outras restrições ambientais, cadastro, autorizações e a situação jurídica do imóvel.
+
+**Reserva Legal não é sinônimo de toda vegetação existente**, e nem uma imagem de satélite, isoladamente, comprova a situação jurídica da área. A apuração depende da tipologia vegetal, do histórico, de eventuais regimes especiais, dos limites do imóvel e da documentação aplicável.
+
+Fonte: [Lei nº 12.651/2012 — Código Florestal, texto atualizado (Câmara dos Deputados)](https://www2.camara.leg.br/legin/fed/lei/2012/lei-12651-25-maio-2012-613076-normaatualizada-pl.html).
+
+### Licenciamento Ambiental
+
+A **Lei nº 15.190/2025 (Lei Geral do Licenciamento Ambiental)** estabelece normas gerais para o licenciamento de atividades e empreendimentos abrangidos pela legislação ambiental. **A exigência, a modalidade, os procedimentos e o órgão competente dependem da atividade, de seu impacto e das normas aplicáveis**; o Forest Trace IA não emite nem substitui licenças ou autorizações.
+
+Fonte: [Lei nº 15.190/2025 — Portal da Câmara dos Deputados](https://www2.camara.leg.br/legin/fed/lei/2025/lei-15190-8-agosto-2025-797833-norma-pl.html).
+
+> **Atenção jurídica:** esses exemplos são informativos, não constituem parecer jurídico. Antes de concluir que há infração, é necessário conferir a legislação vigente, as exceções, a competência do órgão e os documentos oficiais do caso.
+
+## 4. O que o protótipo já faz
+
+| Funcionalidade | Situação atual |
+| --- | --- |
+| Seleção de quatro perímetros em Altamira (PA) | ✅ **Funcional — áreas fictícias** |
+| Mapa interativo com alternância por ano | ✅ **Funcional** |
+| Imagens históricas Esri Wayback e Landsat | ✅ **Consulta a serviços reais**, sujeita à disponibilidade e qualidade da cena |
+| Visualização de cobertura e evolução da vegetação | ✅ **Funcional com dados simulados** |
+| Comparação de anos e destaques do período | ✅ **Funcional com séries simuladas** |
+| Alertas de risco por regras determinísticas | ✅ **Funcional com registros demonstrativos** |
+| Histórico fictício de posse e atividades | ✅ **Funcional para demonstração** |
+| Parecer preliminar instantâneo por regras | ✅ **Funcional, não depende de IA externa** |
+| Interpretação complementar com IA Azure/OpenAI | ✅ **Opcional**, depende de chave, endpoint e disponibilidade do provedor |
+| Reutilização de pareceres da IA durante a sessão | ✅ **Funcional** |
+| Download de relatório em PDF A4 | ✅ **Funcional**, com limitações e procedência indicadas |
+| Importar perímetro real e documentos da empresa | 🔜 **Planejado** |
+| Consultar CAR/PRODES/IBAMA/SIGEF oficialmente em tempo real | 🔜 **Integrações pendentes** |
+| Auditar Reserva Legal/APP e licenças com dados oficiais | 🔜 **Planejado; requer validação técnica e jurídica** |
+| Monitoramento contínuo e notificações pós-compra | 🔜 **Planejado** |
+
+### Fontes e transparência
+
+| Base / referência | Uso no MVP | Natureza dos dados |
+| --- | --- | --- |
+| **Esri World Imagery Wayback** | Versões históricas do mosaico a partir de 2014 | **Imagens reais**; data de publicação da versão não equivale necessariamente à captura |
+| **Landsat / USGS / NASA via Microsoft Planetary Computer** | Imagens históricas de 1985 a 2013 e opção/fallback em outros anos | **Imagens reais** de 30 m; podem apresentar nuvens e lacunas |
+| **MapBiomas (cobertura e uso)** | Modelo de evolução temporal usado nas telas e relatórios | **Simulado**; ainda não há integração aos dados reais do MapBiomas |
+| **PRODES / INPE** | Alertas exemplificativos de supressão | **Simulado** |
+| **CAR / SICAR** | Situação cadastral e possíveis divergências | **Simulado**; identificadores de demonstração |
+| **IBAMA** | Embargos exemplificativos | **Simulado** |
+| **INCRA / SIGEF / histórico de posse** | Titularidade e atividades anteriores | **Simulado**; nomes e registros fictícios |
+| **MTE** | Indícios trabalhistas exemplificativos | **Simulado** |
+| **ODS / ONU** | Referência para classificar boas práticas | Objetivos reais; associação de iniciativas é demonstrativa |
+
+**Nunca interprete um alerta simulado como infração real.** Nem a ausência de alerta é garantia de regularidade. As fontes oficiais e documentos vigentes devem ser consultados antes de decidir sobre uma propriedade.
+
+## 5. Demonstração do protótipo
+
+1. Escolha uma das **quatro áreas de demonstração** no painel esquerdo.
+2. Selecione o ano no **Controle Temporal de Cobertura** e compare imagens históricas.
+3. Alterne entre imagem do ano, cobertura simulada e visualização híbrida; ajuste a transparência.
+4. Defina o **período de comparação** e o **uso pretendido**.
+5. Examine **Alertas e Indícios**, **Histórico de Posse & Atividades** e **Práticas Positivas & ODS**.
+6. Abra a aba **Relatório**: a prévia por regras está disponível imediatamente.
+7. Opcionalmente, clique em **Aprimorar com IA**; se o provedor falhar, a prévia permanece disponível.
+8. Clique em **Exportar PDF** para baixar um documento A4 com resumo, achados, recomendações e limitações.
+
+O PDF identifica a origem da análise e mantém o aviso de demonstração. Na última página, aparece o rodapé **“Inteligência Territorial na Amazônia” — “Gerado por usuário teste”**.
+
+## 6. Arquitetura técnica
+
+**Stack principal:** React 19, TypeScript, TanStack Start, Vite, Tailwind CSS v4, Leaflet, Vitest e jsPDF.
+
+- **Frontend:** painéis, áreas, histórico, visualização do mapa, comparações e relatório.
+- **Serviços de imagem:** módulo servidor que resolve cenas Esri Wayback ou Landsat e fornece URLs de tiles ao mapa.
+- **Motor de análise:** regras determinísticas de alertas com evidências, fontes, grau de confiança e distinção entre fatos declarados e hipóteses.
+- **Dados de demonstração:** perímetros, modelos de cobertura, registros e proprietários fictícios.
+- **IA opcional:** função no servidor que envia fatos estruturados ao provedor configurado, valida a resposta e utiliza regras como fallback.
+- **Exportação:** biblioteca jsPDF gera o documento localmente no navegador a partir do relatório exibido.
+
+Os limiares de alerta são **heurísticas do MVP**, não critérios jurídicos de conformidade. O sistema **não possui autenticação de usuários nem controle de acesso organizacional** nesta versão.
+
+### Estrutura principal
+
+~~~text
+src/
+  components/SatMap.tsx       # mapa Leaflet e sobreposições
+  data/                       # áreas e catálogo de fontes
+  lib/                        # regras, simulações, relatório, PDF e funções servidoras
+  routes/index.tsx            # interface principal
+  server/                     # integração de imagens e processamento de IA
+  test/                       # testes automatizados
+scripts/check-imagery.mjs     # diagnóstico de tiles reais
+~~~
+
+## 7. Como executar no Windows
+
+**Requisitos:** Node.js **22 LTS recomendado** (o projeto declara suporte a Node >= 20.12), npm, Git e conexão com a internet para consultar as imagens reais.
+
+### Baixar o projeto pela primeira vez
+
+~~~cmd
 git clone https://github.com/lhzin55/tilibra-cacau-lovers.git
 cd tilibra-cacau-lovers
-```
-
-### 2. Instalar dependências
-
-```bash
-npm install
-```
-
-### 3. Configurar variáveis de ambiente (Opcional para IA)
-
-Copie o arquivo de exemplo:
-
-```bash
-cp .env.example .env   # No Windows: copy .env.example .env
-```
-
-Preencha suas credenciais do **Microsoft Azure OpenAI**:
-
-```env
-AZURE_OPENAI_ENDPOINT="https://seu-recurso.openai.azure.com/"
-AZURE_OPENAI_KEY="sua-chave-azure"
-AZURE_OPENAI_DEPLOYMENT="nome-do-deployment-ou-agente"
-AZURE_OPENAI_API_VERSION="2024-06-01"
-```
-
-_(Nota: Se nenhuma chave for configurada, o sistema funciona normalmente utilizando o **motor de regras determinísticas auditáveis** como fallback)._
-
-### 4. Executar em modo desenvolvimento
-
-```bash
+npm ci
 npm run dev
-```
+~~~
 
-Acesse no navegador: **`http://localhost:3000`** (ou a porta indicada no terminal).
+Abra **http://localhost:3000** (ou a porta informada pelo Vite).
 
-### 5. Compilar e rodar versão de produção (Node Server)
+### Atualizar uma instalação existente
 
-```bash
+Entre na pasta correta do projeto, confira se há alterações locais e execute:
+
+~~~cmd
+git status
+git pull --ff-only origin main
+npm ci
+npm run dev
+~~~
+
+> Se o `git pull` informar que arquivos locais seriam sobrescritos, **não apague nem force o comando**: salve ou revise suas alterações antes de continuar.
+
+### Habilitar a IA (opcional)
+
+O sistema funciona **sem chave de IA**, gerando pareceres preliminares por regras. Para usar IA externa, crie o arquivo de ambiente com base em `.env.example`.
+
+No Prompt de Comando do Windows:
+
+~~~cmd
+copy .env.example .env
+~~~
+
+Exemplo de configurações para Azure OpenAI:
+
+~~~env
+AZURE_OPENAI_ENDPOINT=https://seu-recurso.openai.azure.com/
+AZURE_OPENAI_KEY=sua-chave-privada
+AZURE_OPENAI_DEPLOYMENT=seu-deployment
+~~~
+
+**Nunca publique credenciais no GitHub.** As chaves são usadas no servidor. Para modelos OpenAI, consulte as variáveis previstas em `src/server/ai.ts` e `.env.example`.
+
+## 8. Testes e verificações
+
+~~~cmd
+npm run typecheck
+npm run lint
+npm run test
 npm run build
-npm start
-```
+npm run check:imagery -- 2010,2022
+~~~
+
+A validação de imagens exige internet e disponibilidade dos fornecedores. **Testes automatizados passando não significam que todas as integrações oficiais e análises jurídicas já estejam prontas.** As verificações do GitHub Actions são configuradas em `.github/workflows/verificar-projeto.yml`.
+
+## 9. Roadmap
+
+**Fase 1 — MVP demonstrável:** mapas históricos, áreas fictícias, alertas por regras, fallback de IA, comparação temporal e exportação de PDF. **Implementado.**
+
+**Fase 2 — Base confiável e auditoria real:** cadastro de perímetros próprios, integração oficial e autorizada de bases como CAR, PRODES/MapBiomas, embargos e cadastro territorial, ingestão de documentos, trilha de proveniência, controles de acesso e testes de qualidade de dados. **Planejado.**
+
+**Fase 3 — Verificações jurídicas assistidas:** cruzamento espacial de Reserva Legal/APP, checagem documental e de licenças aplicáveis, análise auditável com especialistas e distinção entre ausência de dado, indício e irregularidade comprovada. **Planejado.**
+
+**Fase 4 — Monitoramento pós-aquisição:** reavaliações periódicas, notificações sobre mudanças, acompanhamento de condicionantes e relatórios comparativos. **Planejado.**
+
+## 10. Diferenciais pretendidos
+
+1. **Prevenção antes da compra:** apontar indícios e pedir documentos antes de um investimento ou contrato.
+2. **Monitoramento depois da compra:** acompanhar riscos e mudanças ao longo do tempo, quando as integrações estiverem disponíveis.
+3. **Relatórios rastreáveis:** explicar o que foi observado, com quais fontes, em qual período e com que limitações.
+4. **IA responsável:** apoiar o trabalho de analistas sem substituir evidências, órgãos ambientais ou especialistas.
+5. **Valorização de boas práticas:** tornar mais visíveis ações de restauração e gestão socioambiental.
+
+A visão é incentivar **transparência, conformidade e responsabilidade**, reduzir oportunidades para infrações ambientais e contribuir para o desenvolvimento sustentável.
+
+### Relação com a Agenda 2030
+
+- **ODS 15 — Vida terrestre:** conservar e recuperar ecossistemas e combater a degradação.
+- **ODS 13 — Ação climática:** apoiar a prevenção de perdas florestais e seus impactos.
+- **ODS 12 — Consumo e produção responsáveis:** melhorar transparência e diligência em cadeias produtivas.
+- **ODS 8 — Trabalho decente e crescimento econômico:** considerar riscos socioambientais e trabalhistas nas verificações.
 
 ---
 
-## 🛰️ Imagens de Satélite por Ano (reais)
+### Aviso importante
 
-O controle de ano do mapa carrega **imagem de satélite real daquela época**, não uma simulação:
+**Forest Trace IA é, nesta etapa, um protótipo educacional/demonstrativo.** Perímetros, proprietários, códigos e resultados ambientais exibidos em parte das telas são **fictícios**. A plataforma não emite parecer jurídico ou ambiental oficial, não substitui vistoria, licenciamento ou auditoria por profissional habilitado e não deve ser usada isoladamente para decidir a compra, a venda ou a exploração de imóveis.
 
-| Anos      | Fonte                                                                                                 | Resolução                      |
-| --------- | ----------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 2014–2025 | Esri World Imagery Wayback (arquivo datado do mosaico)                                                | varia por local (0,3 m a 15 m) |
-| 1985–2013 | Landsat 4/5/7/8 (USGS/NASA) via Microsoft Planetary Computer, mosaico das cenas menos nubladas do ano | 30 m                           |
-
-- Nos anos a partir de 2014 há um seletor **Alta resolução (Esri) / Landsat 30 m**; o Landsat permite comparar 1993 e 2025 com o mesmo tipo de sensor.
-- A legenda do mapa mostra a fonte e a data da cena. Se não houver imagem para o ano (ou faltar internet), o mapa **avisa** e não mostra outra época no lugar.
-- A Amazônia é nublada: alguns anos terão nuvens na cena. Isso é a realidade do arquivo, não um erro.
-- A **porcentagem de floresta e as classes de cobertura continuam simuladas** (rotuladas assim na tela) até a integração com o MapBiomas.
-- Requer internet. Em uma rede Wi-Fi isolada (sem saída para a internet) o mapa não carrega; para demonstração offline, deixe a página aberta com o ano desejado já carregado ou use um hotspot com internet.
-
-**Verificar na sua máquina** (Node 22+): `npm run check:imagery` baixa um tile real da área em 1985, 1993, 2005, 2013, 2014, 2019 e 2025 e mostra ✓ ou ✗ por ano. Para testar anos específicos: `npm run check:imagery -- 1990,2000`.
-
-### Parecer imediato e exportação em PDF
-
-- A aba **Parecer Integrado** já abre com uma prévia por regras (sem IA), preparada para as quatro áreas do cenário padrão e recalculada imediatamente para outros períodos e usos.
-- **Aprimorar com IA** consulta o provedor somente quando solicitado; a prévia continua visível durante a espera e em falhas da IA.
-- Pareceres da IA obtidos com sucesso são reutilizados durante a sessão para a mesma área, período e uso, evitando requisições repetidas.
-- **Exportar PDF** baixa diretamente um arquivo PDF A4 formatado com resumo, achados, recomendações e limitações, sem os cabeçalhos automáticos do navegador. A assinatura **Inteligência Territorial na Amazônia · Gerado por usuário teste** aparece somente no rodapé da última página.
-- O relatório conserva os avisos sobre dados fictícios e não substitui verificações oficiais.
-
-## 🏗️ Arquitetura e Tecnologias
-
-- **Frontend & Fullstack Framework:** [TanStack Start](https://tanstack.com/start) + [React 19](https://react.dev/) + [Vite](https://vitejs.dev/)
-- **Estilização:** [Tailwind CSS v4](https://tailwindcss.com/)
-- **Mapas & Geoprocessamento:** [Leaflet](https://leafletjs.com/) sobre imagens orbitais de alta resolução (Esri World Imagery) + cálculo de área por Shoelace (`polygonAreaHa`).
-- **Motor de Alertas Auditável:** 9 regras determinísticas (R1 a R9) classificando em _Normal_, _Amarelo_, _Vermelho_ e _Sem Dados Suficientes_ (ausência de dados nunca é tratada como regularidade).
-- **Inteligência Artificial:** [Microsoft Azure OpenAI](https://azure.microsoft.com/products/ai-services/openai-service) (GPT) executado estritamente via Server Function (`analyzeArea`), garantindo que nenhuma chave de API ou dado sensível transite para o cliente.
-- **Testes Automatizados:** [Vitest](https://vitest.dev/) com cobertura de cálculos geométricos, regras de alerta e resiliência de IA.
-
----
-
-## 🎯 Diferenciais em Relação a Outras Soluções
-
-| Aspecto                     | Abordagem Tradicional                                 | Território Vivo                                                                                                                       |
-| :-------------------------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| **Foco da Análise**         | Apenas detecção de foco de queimada ou alerta pontual | **Contexto histórico completo:** posse anterior, CAR, embargos e passivos ocultos                                                     |
-| **Inteligência Artificial** | Elemento decorativo ou chatbot genérico               | **Agente de due diligence:** cruza fatos consolidados, aponta o que investigar e separa fatos de hipóteses                            |
-| **Critério de Alerta**      | Ausência de alerta é considerada "área limpa"         | **Honestidade de dados:** se uma fonte não foi consultada, o status é "Sem dados suficientes", prevenindo falsa sensação de segurança |
-| **Equilíbrio de Avaliação** | Apenas lista penalidades e denúncias                  | **Reconhece aspectos positivos e projetos alinhados às ODS da ONU**                                                                   |
-| **Prevenção de Fraudes**    | Aceita memorial autodeclarado do CAR                  | **Compara área declarada x polígono medido** e audita rotatividade atípica de proprietários                                           |
-
----
-
-## 🌍 Alinhamento com a Agenda 2030 (ONU)
-
-- **ODS 15 (Vida Terrestre):** Proteção dos biomas contra degradação e restauração de áreas de floresta nativa.
-- **ODS 12 (Consumo e Produção Responsáveis):** Rastreabilidade para cadeias de suprimentos sustentáveis e due diligence imobiliária.
-- **ODS 8 (Trabalho Decente):** Verificação cruzada contra listas de trabalho análogo ao escravo na cadeia dominial.
-- **ODS 13 (Ação contra a Mudança Global do Clima):** Redução da dívida de carbono através do combate preventivo ao desmatamento ilegal.
-
----
-
-## 🔮 Visão de Longo Prazo (3 a 5 anos)
-
-1. **Redução da Dívida de Carbono:** Impedir que investidores comprem áreas com passivo ambiental oculto, cortando o fluxo financeiro que incentiva a grilagem e a degradação florestal.
-2. **Integração com Sensores IoT de Campo:** Roadmap pronto para recepção de telemetria de microcontroladores (ESP32/Arduino) monitorando microclima e qualidade de solo in loco.
-3. **Expansão Multibioma:** Extensão da arquitetura, hoje validada na Amazônia (Altamira/PA), para o Cerrado, Caatinga e Mata Atlântica.
-
----
-
-## 🧪 Testes
-
-Para executar a bateria de testes automatizados:
-
-```bash
-npm test
-```
-
----
-
-_English summary available: This project provides territorial due diligence for the Amazon biome, cross-referencing satellite data, CAR registration, ownership history, and labor records using Azure OpenAI and deterministic audit rules._
+**Repositório GitHub:** https://github.com/lhzin55/tilibra-cacau-lovers
