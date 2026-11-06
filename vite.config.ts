@@ -6,7 +6,7 @@ import tsConfigPaths from "vite-tsconfig-paths";
 import { nitro } from "nitro/vite";
 
 // Configuração standalone (sem dependência de plataformas externas).
-// - `npm run dev`   : servidor de desenvolvimento
+// - `npm run dev`   : servidor de desenvolvimento (porta 3000)
 // - `npm run build` : gera .output/ (servidor Node) para `npm start`
 export default defineConfig(({ command, mode }) => {
   // Em desenvolvimento, expõe as variáveis do .env ao código de servidor via process.env.
@@ -19,6 +19,9 @@ export default defineConfig(({ command, mode }) => {
   }
 
   return {
+    server: {
+      port: Number(process.env.PORT) || 3000,
+    },
     plugins: [
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tailwindcss(),
