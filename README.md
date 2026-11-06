@@ -98,7 +98,7 @@ O controle de ano do mapa carrega **imagem de satélite real daquela época**, n
 - A aba **Parecer Integrado** já abre com uma prévia por regras (sem IA), preparada para as quatro áreas do cenário padrão e recalculada imediatamente para outros períodos e usos.
 - **Aprimorar com IA** consulta o provedor somente quando solicitado; a prévia continua visível durante a espera e em falhas da IA.
 - Pareceres da IA obtidos com sucesso são reutilizados durante a sessão para a mesma área, período e uso, evitando requisições repetidas.
-- **Exportar PDF** usa a impressão nativa do navegador. Em **Destino**, selecione **Salvar como PDF** para baixar um documento A4 com resumo, achados, recomendações e limitações.
+- **Exportar PDF** baixa diretamente um arquivo PDF A4 formatado com resumo, achados, recomendações e limitações, sem os cabeçalhos automáticos do navegador. A assinatura **Inteligência Territorial na Amazônia · Gerado por usuário teste** aparece somente no rodapé da última página.
 - O relatório conserva os avisos sobre dados fictícios e não substitui verificações oficiais.
 
 ## 🏗️ Arquitetura e Tecnologias
