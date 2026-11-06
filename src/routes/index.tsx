@@ -85,7 +85,10 @@ function CoverGrid({
     const left = minLng - padLng;
     const right = maxLng + padLng;
     return area.coords
-      .map(([lat, lng]) => `${((lng - left) / (right - left)) * n},${((top - lat) / (top - bottom)) * n}`)
+      .map(
+        ([lat, lng]) =>
+          `${((lng - left) / (right - left)) * n},${((top - lat) / (top - bottom)) * n}`,
+      )
       .join(" ");
   }, [area, n]);
 
@@ -296,7 +299,10 @@ function Index() {
       })) as AnalysisResult;
       // Não substitui a prévia por uma resposta de fallback lenta ou incompleta.
       if (res.provider === "regras") {
-        setAiReport({ key, result: { ...preliminaryReport, notice: res.notice ?? preliminaryReport.notice } });
+        setAiReport({
+          key,
+          result: { ...preliminaryReport, notice: res.notice ?? preliminaryReport.notice },
+        });
       } else {
         aiCache.set(key, res);
         setAiReport({ key, result: res });
@@ -307,7 +313,8 @@ function Index() {
         key,
         result: {
           ...preliminaryReport,
-          notice: "A IA não respondeu. O parecer preliminar por regras continua disponível para consulta e exportação.",
+          notice:
+            "A IA não respondeu. O parecer preliminar por regras continua disponível para consulta e exportação.",
         },
       });
     } finally {
@@ -1145,82 +1152,90 @@ function Index() {
                       disabled={aiLoading}
                       className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
                     >
-                      {aiLoading ? "Aprimorando com IA..." : aiCache.has(currentReportKey) ? "IA já gerada" : "Aprimorar com IA"}
+                      {aiLoading
+                        ? "Aprimorando com IA..."
+                        : aiCache.has(currentReportKey)
+                          ? "IA já gerada"
+                          : "Aprimorar com IA"}
                     </button>
                   </div>
                 </div>
 
                 {aiLoading && (
-                  <p role="status" className="rounded border border-primary/20 bg-primary/5 p-2.5 text-xs text-muted-foreground">
-                    Consultando a IA. Enquanto isso, o parecer preliminar permanece disponível para leitura e PDF.
+                  <p
+                    role="status"
+                    className="rounded border border-primary/20 bg-primary/5 p-2.5 text-xs text-muted-foreground"
+                  >
+                    Consultando a IA. Enquanto isso, o parecer preliminar permanece disponível para
+                    leitura e PDF.
                   </p>
                 )}
 
                 <div className="space-y-4 text-xs">
-                    {/* Aviso da origem dos dados ou falha de integração */}
-                    {visibleReport.notice && (
-                      <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-800">
-                        {visibleReport.notice}
-                      </div>
-                    )}
-
-                    {/* Resumo Executivo */}
-                    <div className="rounded-md border p-3.5 bg-background space-y-1">
-                      <div className="font-bold text-foreground text-base">Resumo da Avaliação</div>
-                      <p className="text-sm text-foreground/90 leading-relaxed font-normal">
-                        {visibleReport.analysis.summary}
-                      </p>
+                  {/* Aviso da origem dos dados ou falha de integração */}
+                  {visibleReport.notice && (
+                    <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-800">
+                      {visibleReport.notice}
                     </div>
+                  )}
 
-                    {/* Fatos e Hipóteses interpretados */}
-                    {visibleReport.analysis.findings.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="font-bold text-foreground text-sm uppercase tracking-wider">
-                          Interpretação e Correlações
-                        </div>
-                        {visibleReport.analysis.findings.map((f, i) => (
-                          <div
-                            key={i}
-                            className="rounded border p-2.5 bg-background flex items-start gap-2"
+                  {/* Resumo Executivo */}
+                  <div className="rounded-md border p-3.5 bg-background space-y-1">
+                    <div className="font-bold text-foreground text-base">Resumo da Avaliação</div>
+                    <p className="text-sm text-foreground/90 leading-relaxed font-normal">
+                      {visibleReport.analysis.summary}
+                    </p>
+                  </div>
+
+                  {/* Fatos e Hipóteses interpretados */}
+                  {visibleReport.analysis.findings.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="font-bold text-foreground text-sm uppercase tracking-wider">
+                        Interpretação e Correlações
+                      </div>
+                      {visibleReport.analysis.findings.map((f, i) => (
+                        <div
+                          key={i}
+                          className="rounded border p-2.5 bg-background flex items-start gap-2"
+                        >
+                          <span
+                            className={`rounded px-2 py-0.5 text-xs font-bold uppercase shrink-0 mt-0.5 ${
+                              f.type === "fato"
+                                ? "bg-primary/10 text-primary"
+                                : "bg-amber-500/15 text-amber-800"
+                            }`}
                           >
-                            <span
-                              className={`rounded px-2 py-0.5 text-xs font-bold uppercase shrink-0 mt-0.5 ${
-                                f.type === "fato"
-                                  ? "bg-primary/10 text-primary"
-                                  : "bg-amber-500/15 text-amber-800"
-                              }`}
-                            >
-                              {f.type}
-                            </span>
-                            <div className="flex-1 text-sm text-foreground/90 leading-relaxed">
-                              {f.text}
-                            </div>
+                            {f.type}
+                          </span>
+                          <div className="flex-1 text-sm text-foreground/90 leading-relaxed">
+                            {f.text}
                           </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Próximos Passos Recomendados */}
-                    {visibleReport.analysis.nextSteps.length > 0 && (
-                      <div className="rounded-md border p-3 bg-muted/20 space-y-1.5">
-                        <div className="text-sm font-bold text-foreground">
-                          Próximos Passos Recomendados
                         </div>
-                        <ul className="list-disc pl-4 space-y-1.5 text-sm text-foreground/90 leading-relaxed">
-                          {visibleReport.analysis.nextSteps.map((step, i) => (
-                            <li key={i}>{step}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                      ))}
+                    </div>
+                  )}
 
-                    {/* Limitações e Transparência */}
-                    {visibleReport.analysis.limitations && (
-                      <div className="text-xs text-muted-foreground border-t pt-2 leading-relaxed">
-                        <strong>Transparência & Salvaguardas:</strong>{" "}
-                        {visibleReport.analysis.limitations}
+                  {/* Próximos Passos Recomendados */}
+                  {visibleReport.analysis.nextSteps.length > 0 && (
+                    <div className="rounded-md border p-3 bg-muted/20 space-y-1.5">
+                      <div className="text-sm font-bold text-foreground">
+                        Próximos Passos Recomendados
                       </div>
-                    )}
+                      <ul className="list-disc pl-4 space-y-1.5 text-sm text-foreground/90 leading-relaxed">
+                        {visibleReport.analysis.nextSteps.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Limitações e Transparência */}
+                  {visibleReport.analysis.limitations && (
+                    <div className="text-xs text-muted-foreground border-t pt-2 leading-relaxed">
+                      <strong>Transparência & Salvaguardas:</strong>{" "}
+                      {visibleReport.analysis.limitations}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1238,44 +1253,72 @@ function Index() {
           </footer>
         </section>
       </div>
-          <section className="report-print-only" aria-label="Relatório para exportação em PDF">
-            <header className="report-print-header">
-              <h1>Território Vivo</h1>
-              <h2>Parecer preliminar de due diligence territorial e ambiental</h2>
-              <p>Emitido em {new Date().toLocaleDateString("pt-BR")} · Documento de demonstração</p>
-            </header>
-            <div className="report-print-meta">
-              <p><strong>Área:</strong> {area.name} — {area.where} ({area.totalHa} ha)</p>
-              <p><strong>Período:</strong> {validFrom}–{validTo} · <strong>Uso:</strong> {INTENDED_USE_LABEL[intendedUse]}</p>
-              <p><strong>Origem:</strong> {visibleReport.provider === "regras" ? "Regras determinísticas (sem IA)" : visibleReport.provider === "azure" ? "IA Azure AI Foundry" : "IA OpenAI"}</p>
-              <p><strong>Classificação:</strong> {LEVEL_LABEL[evaluation.level]} · <strong>Variação florestal simulada:</strong> {lossPct.toFixed(1)}%</p>
-            </div>
-            <h3>Resumo da avaliação</h3>
-            <p>{visibleReport.analysis.summary}</p>
-            <h3>Interpretação, evidências e hipóteses</h3>
-            {visibleReport.analysis.findings.length === 0 ? (
-              <p>Nenhum apontamento nas fontes fornecidas. Isso não comprova regularidade.</p>
-            ) : (
-              <ul>{visibleReport.analysis.findings.map((f, i) => (
-                <li key={i}><strong>{f.type === "fato" ? "Registro" : "Hipótese"}:</strong> {f.text} <small>(Fontes informadas: {f.sourceIds.join(", ") || "não informadas"})</small></li>
-              ))}</ul>
-            )}
-            {visibleReport.analysis.positives.length > 0 && (
-              <>
-                <h3>Pontos positivos declarados</h3>
-                <ul>{visibleReport.analysis.positives.map((p, i) => <li key={i}>{p.text}</li>)}</ul>
-              </>
-            )}
-            <h3>Próximos passos recomendados</h3>
-            <ul>{visibleReport.analysis.nextSteps.map((step, i) => <li key={i}>{step}</li>)}</ul>
-            <h3>Limitações e transparência</h3>
-            <p>{visibleReport.analysis.limitations}</p>
-            <p className="report-print-warning">
-              DEMONSTRAÇÃO: os registros cadastrais e a série histórica de cobertura são simulados.
-              O parecer não constitui atestado de regularidade, diagnóstico ambiental ou prova documental.
-              Verifique fontes oficiais antes de utilizar os resultados para decisões reais.
-            </p>
-          </section>
+      <section className="report-print-only" aria-label="Relatório para exportação em PDF">
+        <header className="report-print-header">
+          <h1>Território Vivo</h1>
+          <h2>Parecer preliminar de due diligence territorial e ambiental</h2>
+          <p>Emitido em {new Date().toLocaleDateString("pt-BR")} · Documento de demonstração</p>
+        </header>
+        <div className="report-print-meta">
+          <p>
+            <strong>Área:</strong> {area.name} — {area.where} ({area.totalHa} ha)
+          </p>
+          <p>
+            <strong>Período:</strong> {validFrom}–{validTo} · <strong>Uso:</strong>{" "}
+            {INTENDED_USE_LABEL[intendedUse]}
+          </p>
+          <p>
+            <strong>Origem:</strong>{" "}
+            {visibleReport.provider === "regras"
+              ? "Regras determinísticas (sem IA)"
+              : visibleReport.provider === "azure"
+                ? "IA Azure AI Foundry"
+                : "IA OpenAI"}
+          </p>
+          <p>
+            <strong>Classificação:</strong> {LEVEL_LABEL[evaluation.level]} ·{" "}
+            <strong>Variação florestal simulada:</strong> {lossPct.toFixed(1)}%
+          </p>
+        </div>
+        <h3>Resumo da avaliação</h3>
+        <p>{visibleReport.analysis.summary}</p>
+        <h3>Interpretação, evidências e hipóteses</h3>
+        {visibleReport.analysis.findings.length === 0 ? (
+          <p>Nenhum apontamento nas fontes fornecidas. Isso não comprova regularidade.</p>
+        ) : (
+          <ul>
+            {visibleReport.analysis.findings.map((f, i) => (
+              <li key={i}>
+                <strong>{f.type === "fato" ? "Registro" : "Hipótese"}:</strong> {f.text}{" "}
+                <small>(Fontes informadas: {f.sourceIds.join(", ") || "não informadas"})</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        {visibleReport.analysis.positives.length > 0 && (
+          <>
+            <h3>Pontos positivos declarados</h3>
+            <ul>
+              {visibleReport.analysis.positives.map((p, i) => (
+                <li key={i}>{p.text}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h3>Próximos passos recomendados</h3>
+        <ul>
+          {visibleReport.analysis.nextSteps.map((step, i) => (
+            <li key={i}>{step}</li>
+          ))}
+        </ul>
+        <h3>Limitações e transparência</h3>
+        <p>{visibleReport.analysis.limitations}</p>
+        <p className="report-print-warning">
+          DEMONSTRAÇÃO: os registros cadastrais e a série histórica de cobertura são simulados. O
+          parecer não constitui atestado de regularidade, diagnóstico ambiental ou prova documental.
+          Verifique fontes oficiais antes de utilizar os resultados para decisões reais.
+        </p>
+      </section>
     </main>
   );
 }

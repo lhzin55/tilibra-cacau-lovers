@@ -174,7 +174,9 @@
     margin: 17mm 16mm;
   }
 
-  html, body, main {
+  html,
+  body,
+  main {
     background: #fff !important;
     color: #202b25 !important;
     font-family: Arial, sans-serif !important;

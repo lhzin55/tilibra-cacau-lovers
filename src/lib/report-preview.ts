@@ -11,7 +11,8 @@ const NEXT_STEP: Record<string, string> = {
   embargo: "Consultar a situação jurídica do embargo junto ao órgão ambiental.",
   "car-status": "Solicitar comprovantes e consultar o CAR no sistema oficial.",
   "car-sobreposicao": "Conferir memorial descritivo e possíveis sobreposições fundiárias.",
-  "area-divergente": "Conferir matrícula e memorial descritivo para esclarecer a diferença de área.",
+  "area-divergente":
+    "Conferir matrícula e memorial descritivo para esclarecer a diferença de área.",
   trabalho: "Verificar eventuais registros trabalhistas em fontes oficiais.",
   rotatividade: "Reconstituir a cadeia dominial completa em cartório.",
   uso: "Solicitar avaliação ambiental preliminar de solo e água para o uso pretendido.",
@@ -50,7 +51,9 @@ function prepareReport(
   if (evaluation.notConsulted.length > 0) {
     nextSteps.add("Consultar as bases oficiais ainda não verificadas para este perímetro.");
   }
-  nextSteps.add("Conferir documentos e imagens históricas em fontes oficiais antes de qualquer decisão.");
+  nextSteps.add(
+    "Conferir documentos e imagens históricas em fontes oficiais antes de qualquer decisão.",
+  );
 
   return {
     provider: "regras",
