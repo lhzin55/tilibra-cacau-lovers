@@ -75,6 +75,23 @@ npm start
 
 ---
 
+## 🛰️ Imagens de Satélite por Ano (reais)
+
+O controle de ano do mapa carrega **imagem de satélite real daquela época**, não uma simulação:
+
+| Anos | Fonte | Resolução |
+|---|---|---|
+| 2014–2025 | Esri World Imagery Wayback (arquivo datado do mosaico) | varia por local (0,3 m a 15 m) |
+| 1985–2013 | Landsat 4/5/7/8 (USGS/NASA) via Microsoft Planetary Computer, mosaico das cenas menos nubladas do ano | 30 m |
+
+- Nos anos a partir de 2014 há um seletor **Alta resolução (Esri) / Landsat 30 m**; o Landsat permite comparar 1993 e 2025 com o mesmo tipo de sensor.
+- A legenda do mapa mostra a fonte e a data da cena. Se não houver imagem para o ano (ou faltar internet), o mapa **avisa** e não mostra outra época no lugar.
+- A Amazônia é nublada: alguns anos terão nuvens na cena. Isso é a realidade do arquivo, não um erro.
+- A **porcentagem de floresta e as classes de cobertura continuam simuladas** (rotuladas assim na tela) até a integração com o MapBiomas.
+- Requer internet. Em uma rede Wi-Fi isolada (sem saída para a internet) o mapa não carrega; para demonstração offline, deixe a página aberta com o ano desejado já carregado ou use um hotspot com internet.
+
+**Verificar na sua máquina** (Node 22+): `npm run check:imagery` baixa um tile real da área em 1985, 1993, 2005, 2013, 2014, 2019 e 2025 e mostra ✓ ou ✗ por ano. Para testar anos específicos: `npm run check:imagery -- 1990,2000`.
+
 ## 🏗️ Arquitetura e Tecnologias
 
 - **Frontend & Fullstack Framework:** [TanStack Start](https://tanstack.com/start) + [React 19](https://react.dev/) + [Vite](https://vitejs.dev/)

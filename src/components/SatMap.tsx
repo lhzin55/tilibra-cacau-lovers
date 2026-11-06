@@ -1,8 +1,16 @@
-import type { ImageOverlay, Map as LeafletMap, Polygon, TileLayer } from "leaflet";
-import { useEffect, useRef } from "react";
+import type { ImageryResult } from "@/server/imagery";
+import type { Map as LeafletMap, Polygon, TileLayer, ImageOverlay } from "leaflet";
+import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
+import { classForDraw, COVER_COLORS, toRatios } from "@/lib/cover";
 import type { Area, Cls } from "@/lib/types";
 
+/**
+ * Modos de visualização:
+ *  - "satellite": imagem de satélite REAL do ano escolhido, sem nada por cima.
+ *  - "hybrid": imagem real + cobertura SIMULADA recortada no polígono da área.
+ *  - "thematic": apenas as classes de cobertura SIMULADAS sobre a região.
+ */
 export type ViewMode = "hybrid" | "thematic" | "satellite";
 
 type Props = {
@@ -10,13 +18,19 @@ type Props = {
   selected: string;
   onSelect: (id: string) => void;
   area: Area;
-  year: number;
+  /** Hectares por classe no ano escolhido (série simulada). */
   mix: Record<Cls, number>;
   opacity?: number;
   viewMode?: ViewMode;
+  /** Resultado da busca de imagem real para o ano escolhido (null = carregando). */
+  imagery: ImageryResult | null;
+  /** Chamado quando os tiles da imagem não carregam (ex.: sem internet). */
+  onImageryError?: (message: string) => void;
 };
 
-// Gerador determinístico baseado na semente da área (reprodutibilidade científica)
+// Gerador determinístico baseado na semente da área: a mesma célula mantém o
+// mesmo sorteio em todos os anos, então a conversão de floresta avança de forma
+// coerente quando o usuário move o controle de ano.
 function pseudoRandom(seed: number) {
   let s = seed % 2147483647;
   if (s <= 0) s += 2147483646;
@@ -31,98 +45,114 @@ export default function SatMap({
   selected,
   onSelect,
   area,
-  year,
   mix,
-  opacity = 0.85,
-  viewMode = "hybrid",
+  opacity = 0.5,
+  viewMode = "satellite",
+  imagery,
+  onImageryError,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const tileLayerRef = useRef<TileLayer | null>(null);
+  const tileRef = useRef<TileLayer | null>(null);
   const layersRef = useRef<Record<string, Polygon>>({});
   const overlayRef = useRef<ImageOverlay | null>(null);
+  const onErrorRef = useRef(onImageryError);
+  onErrorRef.current = onImageryError;
+  const [ready, setReady] = useState(false);
 
-  // Inicializa o mapa Leaflet
+  // Inicializa o mapa Leaflet (uma vez)
   useEffect(() => {
     let cancelled = false;
     import("leaflet").then((L) => {
       if (cancelled || !el.current || mapRef.current) return;
       const map = L.map(el.current, { zoomControl: true, attributionControl: true });
-
-      // Mosaico orbital base (Esri World Imagery)
-      const tile = L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        { attribution: "Satélite: Esri, Maxar, Earthstar Geographics", maxZoom: 18 },
-      ).addTo(map);
-
-      tileLayerRef.current = tile;
-
-      // Camadas de polígono para cada área cadastrada
       polygons.forEach((p) => {
         const layer = L.polygon(p.coords, { weight: 2.5, fillOpacity: 0.02 }).addTo(map);
         layer.on("click", () => onSelect(p.id));
         layersRef.current[p.id] = layer;
       });
-
       mapRef.current = map;
-      style(selected);
-      updateCoverageOverlay();
+      setReady(true);
     });
-
     return () => {
       cancelled = true;
-      if (overlayRef.current) {
-        overlayRef.current.remove();
-        overlayRef.current = null;
-      }
+      overlayRef.current?.remove();
+      overlayRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
+      tileRef.current = null;
+      setReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function style(sel: string) {
+  // Estilo dos polígonos e enquadramento ao trocar de área
+  useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!ready || !map) return;
     Object.entries(layersRef.current).forEach(([id, layer]) => {
       layer.setStyle(
-        id === sel
+        id === selected
           ? { color: "#f59e0b", weight: 3.5, dashArray: "6 4", fillOpacity: 0.04 }
           : { color: "#e2e8f0", weight: 1.5, fillOpacity: 0.02, dashArray: "4 4" },
       );
     });
-    const l = layersRef.current[sel];
+    const l = layersRef.current[selected];
     if (l) map.fitBounds(l.getBounds(), { padding: [50, 50], maxZoom: 14 });
-  }
+  }, [ready, selected]);
 
-  // Gera a reconstituição orbital histórica em tempo real sincronizada com o ano
-  function updateCoverageOverlay() {
+  // Camada base: imagem de satélite REAL do ano escolhido.
+  // A camada anterior é removida assim que chega a nova, para nunca exibir uma
+  // imagem de outro ano sob a legenda do ano atual.
+  useEffect(() => {
     const map = mapRef.current;
-    if (!map || typeof window === "undefined" || !area || area.coords.length < 3) return;
+    if (!ready || !map || !imagery) return;
+    tileRef.current?.remove();
+    tileRef.current = null;
+    if (!imagery.ok) return;
 
-    // Ajusta o filtro da imagem orbital base dependendo da época histórica
-    const tileContainer = tileLayerRef.current?.getContainer();
-    if (tileContainer) {
-      if (viewMode === "thematic") {
-        tileContainer.style.filter = "brightness(0.65) contrast(1.2)";
-      } else if (year <= 1995) {
-        // Tonalidade multiespectral histórica Landsat 5 (1985-1995)
-        tileContainer.style.filter = "sepia(0.2) hue-rotate(-8deg) contrast(1.1) brightness(0.95)";
-      } else if (year <= 2010) {
-        tileContainer.style.filter = "sepia(0.08) contrast(1.05)";
-      } else {
-        tileContainer.style.filter = "none";
-      }
-    }
-
+    let cancelled = false;
     import("leaflet").then((L) => {
-      if (overlayRef.current) {
-        overlayRef.current.remove();
-        overlayRef.current = null;
-      }
+      if (cancelled || mapRef.current !== map) return;
+      const layer = L.tileLayer(imagery.tileUrl, {
+        attribution: imagery.attribution,
+        maxZoom: 18,
+        maxNativeZoom: imagery.maxNativeZoom,
+      });
+      let loaded = 0;
+      let errors = 0;
+      let warned = false;
+      layer.on("tileload", () => {
+        loaded++;
+      });
+      layer.on("tileerror", () => {
+        errors++;
+        if (!warned && loaded === 0 && errors >= 4) {
+          warned = true;
+          onErrorRef.current?.(
+            `As imagens de ${imagery.requestedYear} não carregaram. Verifique a conexão com a internet.`,
+          );
+        }
+      });
+      layer.addTo(map);
+      tileRef.current = layer;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, imagery]);
 
-      if (viewMode === "satellite") return;
+  // Sobreposição de cobertura SIMULADA (modos "hybrid" e "thematic")
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    overlayRef.current?.remove();
+    overlayRef.current = null;
+    if (viewMode === "satellite" || area.coords.length < 3) return;
 
+    let cancelled = false;
+    import("leaflet").then((L) => {
+      if (cancelled || mapRef.current !== map) return;
       const W = 800;
       const H = 800;
       const canvas = document.createElement("canvas");
@@ -131,206 +161,62 @@ export default function SatMap({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Delimita um enquadramento regional amplo cobrindo a propriedade e todo o entorno visível
       const lats = area.coords.map((c) => c[0]);
       const lngs = area.coords.map((c) => c[1]);
       const minLat = Math.min(...lats);
       const maxLat = Math.max(...lats);
       const minLng = Math.min(...lngs);
       const maxLng = Math.max(...lngs);
-
-      // Buffer generoso de 90% para cobrir as estradas vicinais e construções vizinhas
-      const padLat = Math.max((maxLat - minLat) * 0.95, 0.014);
-      const padLng = Math.max((maxLng - minLng) * 0.95, 0.018);
-
+      // No modo temático cobre também o entorno; no híbrido só a área.
+      const margin = viewMode === "thematic" ? 0.95 : 0.05;
+      const padLat = Math.max((maxLat - minLat) * margin, 0.0005);
+      const padLng = Math.max((maxLng - minLng) * margin, 0.0005);
       const regMinLat = minLat - padLat;
       const regMaxLat = maxLat + padLat;
       const regMinLng = minLng - padLng;
       const regMaxLng = maxLng + padLng;
+      const toX = (lng: number) => ((lng - regMinLng) / (regMaxLng - regMinLng)) * W;
+      const toY = (lat: number) => ((regMaxLat - lat) / (regMaxLat - regMinLat)) * H;
 
-      const dLat = regMaxLat - regMinLat || 0.001;
-      const dLng = regMaxLng - regMinLng || 0.001;
-
-      const toX = (lng: number) => ((lng - regMinLng) / dLng) * W;
-      const toY = (lat: number) => ((regMaxLat - lat) / dLat) * H;
-
-      const forestRatio = mix.forest; // Ex: 0.96 em 1985 -> 0.42 em 2025
-      const deforestedRatio = Math.max(0, 1 - forestRatio);
-      const rng = pseudoRandom(area.seed * 1000 + 42);
-
-      if (viewMode === "thematic") {
-        // MODO TEMÁTICO OFICIAL MAPBIOMAS:
-        // Renderiza matriz temática de classes de cobertura da terra calibradas por ano
-        const n = 32;
-        const cellW = W / n;
-        const cellH = H / n;
-
-        for (let row = 0; row < n; row++) {
-          for (let col = 0; col < n; col++) {
-            const cx = col * cellW;
-            const cy = row * cellH;
-            const r = rng();
-
-            // Atribui classe matricial segundo o mix do ano selecionado
-            let color = "#125e34"; // Floresta Nativa
-            if (r > forestRatio) {
-              const subR = (r - forestRatio) / deforestedRatio;
-              if (subR < mix.pasture / deforestedRatio) {
-                color = "#d4b138"; // Pastagem
-              } else if (subR < (mix.pasture + mix.crop) / deforestedRatio) {
-                color = "#ea580c"; // Agricultura
-              } else {
-                color = "#b91c1c"; // Solo exposto / Urbano
-              }
-            }
-
-            ctx.fillStyle = color;
-            ctx.fillRect(cx, cy, cellW + 0.5, cellH + 0.5);
-          }
-        }
-
-        // Realce do polígono da propriedade no modo temático
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 3;
+      ctx.save();
+      if (viewMode === "hybrid") {
+        // Recorta a cobertura no polígono da área.
         ctx.beginPath();
-        area.coords.forEach(([lat, lng], idx) => {
-          const x = toX(lng);
-          const y = toY(lat);
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+        area.coords.forEach(([lat, lng], i) => {
+          if (i === 0) ctx.moveTo(toX(lng), toY(lat));
+          else ctx.lineTo(toX(lng), toY(lat));
         });
         ctx.closePath();
-        ctx.stroke();
-      } else {
-        // MODO HÍBRIDO (RECONSTITUIÇÃO ORBITAL HISTÓRICA):
-        // Em 1985: Copa contínua de floresta amazônica fecha todo o território,
-        // cobrindo 100% das construções recentes, desmatamentos e estradas modernas.
-        // Conforme o ano avança em direção a 2025: as clareiras de desmate e estradas
-        // se abrem progressivamente, revelando o mosaico atual do satélite!
-
-        // 1. Camada de copa densa de floresta amazônica primária
-        ctx.fillStyle = "#144826";
-        ctx.fillRect(0, 0, W, H);
-
-        // Textura orgânica de dossel florestal (Landsat 5)
-        const crownCount = 550;
-        for (let i = 0; i < crownCount; i++) {
-          const cx = rng() * W;
-          const cy = rng() * H;
-          const rad = 10 + rng() * 22;
-          const shade = rng();
-          ctx.fillStyle =
-            shade < 0.35
-              ? "#0f3a1c"
-              : shade < 0.7
-                ? "#1c5b30"
-                : shade < 0.88
-                  ? "#246a39"
-                  : "#124222";
-          ctx.beginPath();
-          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 2. Conforme o ano avança, as áreas de desmatamento/abertura abrem "janelas"
-        // que revelam a terra desmatada e as construções modernas sob a floresta
-        if (deforestedRatio > 0.02) {
-          // Utiliza 'destination-out' para abrir o dossel proporcionalmente ao desmatamento histórico
-          ctx.globalCompositeOperation = "destination-out";
-
-          // Eixo pioneiro de ocupação (estrada vicinal / Transamazônica)
-          if (year >= 1990) {
-            const roadProgress = Math.min(1, (year - 1988) / 15);
-            ctx.lineWidth = 14 + roadProgress * 12;
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            // Traçado da vicinal cortando a região
-            ctx.moveTo(toX(minLng - padLng * 0.5), toY(maxLat + padLat * 0.3));
-            ctx.lineTo(toX(maxLng + padLng * 0.5), toY(minLat - padLat * 0.3));
-            ctx.stroke();
-          }
-
-          // Clareiras de pastagem e ocupação antrópica abrindo pelo território
-          // Quanto mais recente o ano, mais clareiras se abrem
-          const totalClearings = Math.round(deforestedRatio * 65);
-          for (let i = 0; i < totalClearings; i++) {
-            const rx = W * 0.15 + rng() * W * 0.7;
-            const ry = H * 0.15 + rng() * H * 0.7;
-            const rw = 40 + rng() * 95;
-            const rh = 35 + rng() * 85;
-
-            // Recorte retangular característico de lotes rurais e pastos amazônicos
-            ctx.beginPath();
-            ctx.roundRect(rx - rw / 2, ry - rh / 2, rw, rh, 6);
-            ctx.fill();
-          }
-
-          // Restaura operação padrão de pintura
-          ctx.globalCompositeOperation = "source-over";
-
-          // Pinta o solo exposto / pastagem nas bordas das clareiras
-          ctx.fillStyle = "rgba(180, 142, 60, 0.4)";
-          for (let i = 0; i < Math.round(totalClearings * 0.5); i++) {
-            const rx = W * 0.2 + rng() * W * 0.6;
-            const ry = H * 0.2 + rng() * H * 0.6;
-            ctx.beginPath();
-            ctx.arc(rx, ry, 18 + rng() * 25, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // Realce do limite do CAR sobre a imagem histórica
-        ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        area.coords.forEach(([lat, lng], idx) => {
-          const x = toX(lng);
-          const y = toY(lat);
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.clip();
       }
+      const ratios = toRatios(mix);
+      const rng = pseudoRandom(area.seed * 1000 + 42);
+      const n = 40;
+      const cw = W / n;
+      const ch = H / n;
+      for (let row = 0; row < n; row++) {
+        for (let col = 0; col < n; col++) {
+          ctx.fillStyle = COVER_COLORS[classForDraw(rng(), ratios)];
+          ctx.fillRect(col * cw, row * ch, cw + 0.5, ch + 0.5);
+        }
+      }
+      ctx.restore();
 
-      const dataUrl = canvas.toDataURL("image/png");
       const bounds = L.latLngBounds([
         [regMinLat, regMinLng],
         [regMaxLat, regMaxLng],
       ]);
-
-      // Opacidade dinâmica: Em 1985-1995 a cobertura histórica de floresta
-      // fecha com alta solidez (0.92-0.96) escondendo construções modernas.
-      // Em 2025, no modo híbrido, a opacidade permite ver a imagem de satélite nítida.
-      let effectiveOpacity = opacity;
-      if (viewMode === "thematic") {
-        effectiveOpacity = 0.95;
-      } else if (year >= 2024) {
-        effectiveOpacity = Math.min(opacity, 0.35); // Em 2025, imagem orbital moderna visível com destaque sutil
-      } else if (year <= 1995) {
-        effectiveOpacity = Math.max(opacity, 0.92); // Em 1985-1995, fecha totalmente sobre as construções modernas
-      }
-
-      const overlay = L.imageOverlay(dataUrl, bounds, {
-        opacity: effectiveOpacity,
+      const overlay = L.imageOverlay(canvas.toDataURL("image/png"), bounds, {
+        opacity: viewMode === "thematic" ? 0.92 : opacity,
         interactive: false,
       });
-
       overlay.addTo(map);
       overlayRef.current = overlay;
     });
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, area, mix, opacity, viewMode]);
 
-  useEffect(() => {
-    style(selected);
-  }, [selected]);
-
-  useEffect(() => {
-    updateCoverageOverlay();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, year, mix, opacity, viewMode]);
-
-  return <div ref={el} className="h-full min-h-[360px] w-full" />;
+  return <div ref={el} className="h-full min-h-[360px] w-full bg-muted" />;
 }

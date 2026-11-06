@@ -5,11 +5,11 @@ import type { Source, SourceId } from "@/lib/types";
 export const SOURCES: Record<SourceId, Source> = {
   esri: {
     id: "esri",
-    name: "Imagem de satélite (World Imagery)",
-    org: "Esri, Maxar, Earthstar Geographics",
+    name: "Imagem de satélite histórica (Esri Wayback e Landsat)",
+    org: "Esri World Imagery Wayback · USGS/NASA Landsat via Microsoft Planetary Computer",
     status: "real",
-    url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9",
-    note: "Mosaico de fundo do mapa. Requer internet; não indica o ano da imagem.",
+    url: "https://livingatlas.arcgis.com/wayback/",
+    note: "Imagem real que muda com o ano: Esri Wayback a partir de 2014; Landsat (30 m) de 1985 a 2013. Requer internet. A data exata de captura varia por local.",
   },
   prodes: {
     id: "prodes",
