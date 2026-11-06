@@ -9,6 +9,7 @@ import { buildCoverGrid, COVER_COLORS, COVER_GRID_SIZE } from "@/lib/cover";
 import type { Cls, IntendedUse } from "@/lib/types";
 import { analyzeArea } from "@/lib/analyze.functions";
 import type { AnalysisResult } from "@/server/ai";
+import { getPreparedReport, reportKey } from "@/lib/report-preview";
 import { getImagery } from "@/lib/imagery.functions";
 import type { ImageryResult, ImagerySource } from "@/server/imagery";
 import type { ViewMode } from "@/components/SatMap";
@@ -201,7 +202,9 @@ function Index() {
 
   // Estado da Análise com IA
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiResult, setAiResult] = useState<AnalysisResult | null>(null);
+  const [aiReport, setAiReport] = useState<{ key: string; result: AnalysisResult } | null>(null);
+  // Reaproveita somente pareceres generativos bem-sucedidos, pela combinação de parâmetros.
+  const [aiCache] = useState(() => new Map<string, AnalysisResult>());
 
   useEffect(() => setMounted(true), []);
 
@@ -212,6 +215,15 @@ function Index() {
   const b = mixAt(area, validTo);
   // Uma referência estável evita recriar 1600 células em cada movimento da transparência.
   const now = useMemo(() => mixAt(area, cursor), [area, cursor]);
+  const currentReportKey = reportKey(area.id, validFrom, validTo, intendedUse);
+  // A prévia está sempre disponível, sem esperar a requisição à IA.
+  const preliminaryReport = useMemo(
+    () => getPreparedReport(area, validFrom, validTo, intendedUse),
+    [area, validFrom, validTo, intendedUse],
+  );
+  const cachedReport = aiCache.get(currentReportKey);
+  const aiResult = (aiReport?.key === currentReportKey ? aiReport.result : null) ?? cachedReport;
+  const visibleReport = aiResult ?? preliminaryReport;
 
   const lossPct = forestChangePct(area, validFrom, validTo);
   const evaluation = useMemo(
@@ -262,29 +274,50 @@ function Index() {
     };
   }, [mounted, areaId, cursor, imagerySource, imageryCache]);
 
-  // Recarrega ou limpa IA ao trocar de área
-  useEffect(() => {
-    setAiResult(null);
-  }, [areaId, validFrom, validTo, intendedUse]);
-
+  // Reaproveita resultados de qualidade já obtidos. Ao falhar, mantém a prévia instantânea.
   const handleRunAiAnalysis = async () => {
+    const key = currentReportKey;
+    setActiveTab("ia");
+    const hit = aiCache.get(key);
+    if (hit) {
+      setAiReport({ key, result: hit });
+      return;
+    }
+    if (aiLoading) return;
     setAiLoading(true);
     try {
-      const res = await analyzeArea({
+      const res = (await analyzeArea({
         data: {
           areaId: area.id,
           from: validFrom,
           to: validTo,
           intendedUse,
         },
-      });
-      setAiResult(res as AnalysisResult);
-      setActiveTab("ia");
+      })) as AnalysisResult;
+      // Não substitui a prévia por uma resposta de fallback lenta ou incompleta.
+      if (res.provider === "regras") {
+        setAiReport({ key, result: { ...preliminaryReport, notice: res.notice ?? preliminaryReport.notice } });
+      } else {
+        aiCache.set(key, res);
+        setAiReport({ key, result: res });
+      }
     } catch (err) {
       console.error("Erro ao chamar IA:", err);
+      setAiReport({
+        key,
+        result: {
+          ...preliminaryReport,
+          notice: "A IA não respondeu. O parecer preliminar por regras continua disponível para consulta e exportação.",
+        },
+      });
     } finally {
       setAiLoading(false);
     }
+  };
+
+  const handleExportPdf = () => {
+    // O navegador oferece "Salvar como PDF" sem depender de serviços ou chaves.
+    window.print();
   };
 
   const statusCls =
@@ -856,7 +889,7 @@ function Index() {
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
-                ✦ Parecer Integrado da IA {aiResult ? "(Gerado)" : ""}
+                ✦ Parecer Integrado {aiResult ? "(IA gerado)" : "(prévia pronta)"}
               </button>
             </div>
 
@@ -1087,55 +1120,47 @@ function Index() {
             {/* Conteúdo da Aba 4: Análise com IA */}
             {activeTab === "ia" && (
               <div className="p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between border-b pb-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2 text-xs">
                   <div className="text-muted-foreground">
-                    Interpretação contextual realizada pelo agente de IA (Microsoft Azure AI
-                    Foundry).
+                    {aiResult && aiResult.provider !== "regras"
+                      ? "Parecer contextual aprimorado pela IA, com salvaguardas."
+                      : "Parecer preliminar disponível imediatamente, gerado por regras auditáveis."}
                   </div>
-                  {aiResult && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-primary/10 text-primary px-2.5 py-1 font-semibold text-xs">
-                      Provedor:{" "}
-                      {aiResult.provider === "azure"
+                      {visibleReport.provider === "azure"
                         ? "Azure AI Foundry"
-                        : aiResult.provider === "openai"
+                        : visibleReport.provider === "openai"
                           ? "OpenAI GPT"
-                          : "Regras Auditáveis"}
+                          : "Prévia por regras"}
                     </span>
-                  )}
-                </div>
-
-                {!aiResult && !aiLoading && (
-                  <div className="py-8 text-center space-y-3">
-                    <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                      O agente de inteligência artificial cruza os fatos levantados (alertas, dados
-                      do CAR, histórico de posse e atividade pretendida) para produzir um parecer
-                      executivo de due diligence.
-                    </p>
+                    <button
+                      onClick={handleExportPdf}
+                      className="rounded-md border border-primary px-3 py-1.5 font-semibold text-primary hover:bg-primary/10"
+                    >
+                      Exportar PDF
+                    </button>
                     <button
                       onClick={handleRunAiAnalysis}
-                      className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:opacity-90 transition"
+                      disabled={aiLoading}
+                      className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
                     >
-                      Gerar Parecer de IA Agora
+                      {aiLoading ? "Aprimorando com IA..." : aiCache.has(currentReportKey) ? "IA já gerada" : "Aprimorar com IA"}
                     </button>
                   </div>
-                )}
+                </div>
 
                 {aiLoading && (
-                  <div className="py-10 text-center space-y-3">
-                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                    <div className="text-xs text-muted-foreground">
-                      Analisando fatos, verificando fontes e gerando parecer executivo com Azure
-                      AI...
-                    </div>
-                  </div>
+                  <p role="status" className="rounded border border-primary/20 bg-primary/5 p-2.5 text-xs text-muted-foreground">
+                    Consultando a IA. Enquanto isso, o parecer preliminar permanece disponível para leitura e PDF.
+                  </p>
                 )}
 
-                {aiResult && !aiLoading && (
-                  <div className="space-y-4 text-xs">
-                    {/* Aviso / Notificação caso tenha ocorrido fallback */}
-                    {aiResult.notice && (
+                <div className="space-y-4 text-xs">
+                    {/* Aviso da origem dos dados ou falha de integração */}
+                    {visibleReport.notice && (
                       <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-800">
-                        {aiResult.notice}
+                        {visibleReport.notice}
                       </div>
                     )}
 
@@ -1143,17 +1168,17 @@ function Index() {
                     <div className="rounded-md border p-3.5 bg-background space-y-1">
                       <div className="font-bold text-foreground text-base">Resumo da Avaliação</div>
                       <p className="text-sm text-foreground/90 leading-relaxed font-normal">
-                        {aiResult.analysis.summary}
+                        {visibleReport.analysis.summary}
                       </p>
                     </div>
 
                     {/* Fatos e Hipóteses interpretados */}
-                    {aiResult.analysis.findings.length > 0 && (
+                    {visibleReport.analysis.findings.length > 0 && (
                       <div className="space-y-2">
                         <div className="font-bold text-foreground text-sm uppercase tracking-wider">
                           Interpretação e Correlações
                         </div>
-                        {aiResult.analysis.findings.map((f, i) => (
+                        {visibleReport.analysis.findings.map((f, i) => (
                           <div
                             key={i}
                             className="rounded border p-2.5 bg-background flex items-start gap-2"
@@ -1176,13 +1201,13 @@ function Index() {
                     )}
 
                     {/* Próximos Passos Recomendados */}
-                    {aiResult.analysis.nextSteps.length > 0 && (
+                    {visibleReport.analysis.nextSteps.length > 0 && (
                       <div className="rounded-md border p-3 bg-muted/20 space-y-1.5">
                         <div className="text-sm font-bold text-foreground">
                           Próximos Passos Recomendados
                         </div>
                         <ul className="list-disc pl-4 space-y-1.5 text-sm text-foreground/90 leading-relaxed">
-                          {aiResult.analysis.nextSteps.map((step, i) => (
+                          {visibleReport.analysis.nextSteps.map((step, i) => (
                             <li key={i}>{step}</li>
                           ))}
                         </ul>
@@ -1190,10 +1215,10 @@ function Index() {
                     )}
 
                     {/* Limitações e Transparência */}
-                    {aiResult.analysis.limitations && (
+                    {visibleReport.analysis.limitations && (
                       <div className="text-xs text-muted-foreground border-t pt-2 leading-relaxed">
                         <strong>Transparência & Salvaguardas:</strong>{" "}
-                        {aiResult.analysis.limitations}
+                        {visibleReport.analysis.limitations}
                       </div>
                     )}
                   </div>
@@ -1214,6 +1239,44 @@ function Index() {
           </footer>
         </section>
       </div>
+          <section className="report-print-only" aria-label="Relatório para exportação em PDF">
+            <header className="report-print-header">
+              <h1>Território Vivo</h1>
+              <h2>Parecer preliminar de due diligence territorial e ambiental</h2>
+              <p>Emitido em {new Date().toLocaleDateString("pt-BR")} · Documento de demonstração</p>
+            </header>
+            <div className="report-print-meta">
+              <p><strong>Área:</strong> {area.name} — {area.where} ({area.totalHa} ha)</p>
+              <p><strong>Período:</strong> {validFrom}–{validTo} · <strong>Uso:</strong> {INTENDED_USE_LABEL[intendedUse]}</p>
+              <p><strong>Origem:</strong> {visibleReport.provider === "regras" ? "Regras determinísticas (sem IA)" : visibleReport.provider === "azure" ? "IA Azure AI Foundry" : "IA OpenAI"}</p>
+              <p><strong>Classificação:</strong> {LEVEL_LABEL[evaluation.level]} · <strong>Variação florestal simulada:</strong> {lossPct.toFixed(1)}%</p>
+            </div>
+            <h3>Resumo da avaliação</h3>
+            <p>{visibleReport.analysis.summary}</p>
+            <h3>Interpretação, evidências e hipóteses</h3>
+            {visibleReport.analysis.findings.length === 0 ? (
+              <p>Nenhum apontamento nas fontes fornecidas. Isso não comprova regularidade.</p>
+            ) : (
+              <ul>{visibleReport.analysis.findings.map((f, i) => (
+                <li key={i}><strong>{f.type === "fato" ? "Registro" : "Hipótese"}:</strong> {f.text} <small>(Fontes informadas: {f.sourceIds.join(", ") || "não informadas"})</small></li>
+              ))}</ul>
+            )}
+            {visibleReport.analysis.positives.length > 0 && (
+              <>
+                <h3>Pontos positivos declarados</h3>
+                <ul>{visibleReport.analysis.positives.map((p, i) => <li key={i}>{p.text}</li>)}</ul>
+              </>
+            )}
+            <h3>Próximos passos recomendados</h3>
+            <ul>{visibleReport.analysis.nextSteps.map((step, i) => <li key={i}>{step}</li>)}</ul>
+            <h3>Limitações e transparência</h3>
+            <p>{visibleReport.analysis.limitations}</p>
+            <p className="report-print-warning">
+              DEMONSTRAÇÃO: os registros cadastrais e a série histórica de cobertura são simulados.
+              O parecer não constitui atestado de regularidade, diagnóstico ambiental ou prova documental.
+              Verifique fontes oficiais antes de utilizar os resultados para decisões reais.
+            </p>
+          </section>
     </main>
   );
 }
