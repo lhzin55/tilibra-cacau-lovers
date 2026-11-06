@@ -1,4 +1,6 @@
-# Forest Trace IA 🌳🔎
+# Forest Trace AI 🌳🔎
+
+**Idiomas:** 🇧🇷 **Português (Brasil)** | [🇺🇸 English](README.en.md)
 
 **Inteligência Territorial na Amazônia**  
 Plataforma de apoio à auditoria ambiental e territorial, à due diligence de imóveis rurais e à prevenção de riscos socioambientais.
@@ -11,11 +13,11 @@ Empresas brasileiras e multinacionais compram, financiam ou operam propriedades 
 
 Embora já existam órgãos oficiais e bases públicas importantes — como **SICAR/CAR, INPE/PRODES, MapBiomas, IBAMA e INCRA/SIGEF** — reunir as informações, interpretar o histórico de uma propriedade e confrontar as declarações com evidências pode exigir grande esforço técnico e jurídico.
 
-A oportunidade do Forest Trace IA é **facilitar esse cruzamento e tornar os riscos visíveis antes de uma decisão**. O objetivo futuro é automatizar verificações autorizadas, com rastreabilidade das fontes, sem substituir os órgãos competentes.
+A oportunidade do Forest Trace AI é **facilitar esse cruzamento e tornar os riscos visíveis antes de uma decisão**. O objetivo futuro é automatizar verificações autorizadas, com rastreabilidade das fontes, sem substituir os órgãos competentes.
 
 ## 2. Nossa solução
 
-O **Forest Trace IA** foi concebido como uma plataforma para **verificação de conformidade ambiental e territorial antes da compra, venda, financiamento ou exploração de uma área**, com possibilidade futura de monitoramento contínuo após a operação.
+O **Forest Trace AI** foi concebido como uma plataforma para **verificação de conformidade ambiental e territorial antes da compra, venda, financiamento ou exploração de uma área**, com possibilidade futura de monitoramento contínuo após a operação.
 
 Em sua visão completa, o usuário cadastra o perímetro da propriedade, anexa ou informa documentos relevantes e recebe alertas, evidências históricas e um relatório explicável. **No MVP atual**, o usuário seleciona **quatro áreas fictícias de demonstração** em Altamira (PA); o cadastro livre de imóveis, a validação documental em tempo real e o monitoramento automatizado ainda fazem parte do roadmap.
 
@@ -51,7 +53,7 @@ Fonte: [Lei nº 12.651/2012 — Código Florestal, texto atualizado (Câmara dos
 
 ### Licenciamento Ambiental
 
-A **Lei nº 15.190/2025 (Lei Geral do Licenciamento Ambiental)** estabelece normas gerais para o licenciamento de atividades e empreendimentos abrangidos pela legislação ambiental. **A exigência, a modalidade, os procedimentos e o órgão competente dependem da atividade, de seu impacto e das normas aplicáveis**; o Forest Trace IA não emite nem substitui licenças ou autorizações.
+A **Lei nº 15.190/2025 (Lei Geral do Licenciamento Ambiental)** estabelece normas gerais para o licenciamento de atividades e empreendimentos abrangidos pela legislação ambiental. **A exigência, a modalidade, os procedimentos e o órgão competente dependem da atividade, de seu impacto e das normas aplicáveis**; o Forest Trace AI não emite nem substitui licenças ou autorizações.
 
 Fonte: [Lei nº 15.190/2025 — Portal da Câmara dos Deputados](https://www2.camara.leg.br/legin/fed/lei/2025/lei-15190-8-agosto-2025-797833-norma-pl.html).
 
@@ -139,8 +141,8 @@ scripts/check-imagery.mjs     # diagnóstico de tiles reais
 ### Baixar o projeto pela primeira vez
 
 ~~~cmd
-git clone https://github.com/lhzin55/tilibra-cacau-lovers.git
-cd tilibra-cacau-lovers
+git clone https://github.com/lhzin55/forest-trace-ai.git
+cd forest-trace-ai
 npm ci
 npm run dev
 ~~~
@@ -223,6 +225,6 @@ A visão é incentivar **transparência, conformidade e responsabilidade**, redu
 
 ### Aviso importante
 
-**Forest Trace IA é, nesta etapa, um protótipo educacional/demonstrativo.** Perímetros, proprietários, códigos e resultados ambientais exibidos em parte das telas são **fictícios**. A plataforma não emite parecer jurídico ou ambiental oficial, não substitui vistoria, licenciamento ou auditoria por profissional habilitado e não deve ser usada isoladamente para decidir a compra, a venda ou a exploração de imóveis.
+**Forest Trace AI é, nesta etapa, um protótipo educacional/demonstrativo.** Perímetros, proprietários, códigos e resultados ambientais exibidos em parte das telas são **fictícios**. A plataforma não emite parecer jurídico ou ambiental oficial, não substitui vistoria, licenciamento ou auditoria por profissional habilitado e não deve ser usada isoladamente para decidir a compra, a venda ou a exploração de imóveis.
 
-**Repositório GitHub:** https://github.com/lhzin55/tilibra-cacau-lovers
+**Repositório GitHub:** https://github.com/lhzin55/forest-trace-ai
