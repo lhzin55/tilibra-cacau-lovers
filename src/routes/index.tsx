@@ -1221,8 +1221,7 @@ function Index() {
                         {visibleReport.analysis.limitations}
                       </div>
                     )}
-                  </div>
-                )}
+                </div>
               </div>
             )}
           </div>
