@@ -8,6 +8,8 @@ import { forestChangePct, mixAt, grid, CLS, YEARS } from "@/lib/simulation";
 import type { Cls, IntendedUse } from "@/lib/types";
 import { analyzeArea } from "@/lib/analyze.functions";
 import type { AnalysisResult } from "@/server/ai";
+import { getImagery } from "@/lib/imagery.functions";
+import type { ImageryResult, ImagerySource } from "@/server/imagery";
 import type { ViewMode } from "@/components/SatMap";
 
 const SatMap = lazy(() => import("@/components/SatMap"));
@@ -148,8 +150,13 @@ function Index() {
   const [mounted, setMounted] = useState(false);
 
   // Controle de visualização da camada orbital
-  const [viewMode, setViewMode] = useState<ViewMode>("hybrid");
-  const [opacity, setOpacity] = useState(0.8);
+  const [viewMode, setViewMode] = useState<ViewMode>("satellite");
+  const [opacity, setOpacity] = useState(0.5);
+
+  // Imagem de satélite REAL do ano escolhido (null = carregando)
+  const [imagerySource, setImagerySource] = useState<ImagerySource>("auto");
+  const [imagery, setImagery] = useState<ImageryResult | null>(null);
+  const [imageryCache] = useState(() => new Map<string, ImageryResult>());
 
   // Estado da Análise com IA
   const [aiLoading, setAiLoading] = useState(false);
@@ -176,6 +183,42 @@ function Index() {
       }),
     [area, validFrom, validTo, lossPct, intendedUse],
   );
+
+  // Busca a imagem real do ano escolhido. Espera o controle parar de se mexer
+  // e guarda os resultados para não repetir a consulta.
+  useEffect(() => {
+    if (!mounted) return;
+    const key = `${areaId}:${cursor}:${imagerySource}`;
+    const hit = imageryCache.get(key);
+    if (hit) {
+      setImagery(hit);
+      return;
+    }
+    setImagery(null);
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = (await getImagery({
+          data: { areaId, year: cursor, source: imagerySource },
+        })) as ImageryResult;
+        if (cancelled) return;
+        if (res.ok) imageryCache.set(key, res);
+        setImagery(res);
+      } catch {
+        if (!cancelled) {
+          setImagery({
+            ok: false,
+            requestedYear: cursor,
+            reason: "Não foi possível consultar as imagens de satélite. Verifique a internet.",
+          });
+        }
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [mounted, areaId, cursor, imagerySource, imageryCache]);
 
   // Recarrega ou limpa IA ao trocar de área
   useEffect(() => {
@@ -421,7 +464,7 @@ function Index() {
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-foreground text-sm">{area.name}</span>
                   <span className="rounded bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium">
-                    Ano: {cursor} ({nativaPctNow}% floresta)
+                    Ano: {cursor} ({nativaPctNow}% floresta, simulado)
                   </span>
                 </div>
 
@@ -434,9 +477,9 @@ function Index() {
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
-                    title="Satélite real com a camada de cobertura do solo sobreposta"
+                    title="Imagem de satélite real do ano, com a cobertura SIMULADA recortada na área"
                   >
-                    🛰️ Satélite + Cobertura
+                    🛰️ Imagem + cobertura (simulada)
                   </button>
                   <button
                     onClick={() => setViewMode("thematic")}
@@ -445,9 +488,9 @@ function Index() {
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
-                    title="Mapa temático completo de cobertura"
+                    title="Classes de cobertura SIMULADAS (modelo), sem imagem real"
                   >
-                    🌿 Temático
+                    🌿 Cobertura (simulada)
                   </button>
                   <button
                     onClick={() => setViewMode("satellite")}
@@ -456,9 +499,9 @@ function Index() {
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
-                    title="Satélite de alta resolução sem camada sobreposta"
+                    title="Imagem de satélite real do ano escolhido, sem camadas por cima"
                   >
-                    📷 Satélite Limpo
+                    📷 Imagem do ano
                   </button>
                 </div>
               </div>
@@ -477,10 +520,13 @@ function Index() {
                       selected={areaId}
                       onSelect={setAreaId}
                       area={area}
-                      year={cursor}
                       mix={now}
                       opacity={opacity}
                       viewMode={viewMode}
+                      imagery={imagery}
+                      onImageryError={(reason) =>
+                        setImagery({ ok: false, requestedYear: cursor, reason })
+                      }
                     />
                   </Suspense>
                 )}
@@ -488,39 +534,53 @@ function Index() {
                 {/* Badge flutuante indicativo de sincronização temporal */}
                 <div className="absolute top-3 left-3 z-[500] pointer-events-none">
                   <div className="rounded-md bg-background/90 backdrop-blur-sm border px-3 py-1.5 text-xs shadow-md flex items-center gap-2.5">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        imagery === null
+                          ? "bg-amber-500 animate-pulse"
+                          : imagery.ok
+                            ? "bg-emerald-500"
+                            : "bg-red-500"
+                      }`}
+                    />
                     <span>
-                      Sensor Orbital · <strong>{cursor}</strong>
+                      {imagery === null ? (
+                        <>
+                          Buscando imagem de <strong>{cursor}</strong>…
+                        </>
+                      ) : imagery.ok ? (
+                        <>{imagery.caption}</>
+                      ) : (
+                        <>
+                          Sem imagem real de <strong>{cursor}</strong>
+                        </>
+                      )}
                     </span>
-                    <span className="text-muted-foreground">| Esri + MapBiomas 30m</span>
                   </div>
                 </div>
               </div>
 
-              {/* Banner explicativo de Reconstituição Temporal */}
-              <div className="border-t bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <strong className="text-foreground">Reconstituição Orbital ({cursor}):</strong>{" "}
-                  {nativaPctNow >= 80 ? (
-                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                      Floresta nativa densa cobrindo {nativaPctNow}% da área. As clareiras e
-                      edificações abertas em anos recentes aparecem cobertas pelo dossel original da
-                      época.
-                    </span>
-                  ) : nativaPctNow >= 60 ? (
-                    <span className="text-amber-700 dark:text-amber-400 font-medium">
-                      Fase de transição: primeiras clareiras de pastagem começam a ser abertas na
-                      propriedade ({100 - nativaPctNow}% convertida).
-                    </span>
-                  ) : (
-                    <span className="text-destructive font-medium">
-                      Cenário consolidado: {nativaPctNow}% de floresta remanescente, com supressão
-                      acumulada e expansão de pastagem e solo exposto.
-                    </span>
-                  )}
-                </div>
-                <div className="text-[10px] opacity-75 hidden sm:block">
-                  Sensor temporal calibrado com MapBiomas 30m e Esri World Imagery
+              {/* Origem da imagem exibida e aviso sobre dados simulados */}
+              <div className="border-t bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground space-y-1">
+                {imagery === null && (
+                  <div>Consultando o arquivo de imagens de satélite de {cursor}…</div>
+                )}
+                {imagery && !imagery.ok && (
+                  <div className="text-destructive font-medium">
+                    {imagery.reason} O mapa não mostra outra época no lugar.
+                  </div>
+                )}
+                {imagery?.ok && (
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {imagery.details.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="text-[11px]">
+                  <strong className="text-foreground">Atenção:</strong> a porcentagem de floresta (
+                  {nativaPctNow}%) e as classes de cobertura vêm de um modelo simulado, não são
+                  medidas nesta imagem.
                 </div>
               </div>
             </div>
@@ -532,7 +592,7 @@ function Index() {
                   <div>
                     <h3 className="text-base font-semibold">Controle Temporal de Cobertura</h3>
                     <div className="text-[11px] text-muted-foreground mt-0.5">
-                      Altere o ano para atualizar o mapa orbital em tempo real.
+                      Altere o ano para carregar a imagem de satélite daquela época.
                     </div>
                   </div>
                   <span className="text-base font-mono font-bold text-foreground">{cursor}</span>
@@ -572,11 +632,45 @@ function Index() {
                   </div>
                 </div>
 
+                {/* Fonte da imagem: Wayback (alta resolução) ou Landsat (30 m, comparável entre anos) */}
+                {cursor >= 2014 && (
+                  <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-muted-foreground">Fonte da imagem:</span>
+                    <div className="flex items-center gap-1 bg-muted p-0.5 rounded border">
+                      {(
+                        [
+                          ["auto", "Alta resolução (Esri)"],
+                          ["landsat", "Landsat 30 m"],
+                        ] as [ImagerySource, string][]
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          onClick={() => setImagerySource(value)}
+                          className={`px-2 py-0.5 rounded font-medium transition ${
+                            imagerySource === value
+                              ? "bg-background text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          title={
+                            value === "auto"
+                              ? "Mosaico Esri World Imagery Wayback do ano"
+                              : "Landsat do ano: menor resolução, mas comparável com 1985–2013"
+                          }
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Controle de Opacidade do Overlay no Satélite */}
                 {viewMode === "hybrid" && (
                   <div className="mt-3 p-2.5 rounded bg-muted/30 border space-y-1">
                     <div className="flex justify-between text-[11px]">
-                      <span className="text-muted-foreground">Transparência da sobreposição:</span>
+                      <span className="text-muted-foreground">
+                        Transparência da cobertura simulada:
+                      </span>
                       <span className="font-mono font-medium">{Math.round(opacity * 100)}%</span>
                     </div>
                     <input
@@ -597,8 +691,8 @@ function Index() {
                     <CoverGrid mix={now} seed={area.seed} />
                   </div>
                   <div className="text-[11px] text-muted-foreground leading-relaxed">
-                    A amostragem matricial ao lado reflete a distribuição de pixels de 30m
-                    renderizada sobre o polígono no mapa acima.
+                    Amostra ilustrativa da cobertura simulada do ano (modelo), usada nos modos de
+                    cobertura do mapa.
                   </div>
                 </div>
               </div>
@@ -784,7 +878,9 @@ function Index() {
                             </div>
                           </div>
 
-                          <p className="text-sm text-foreground/90 leading-relaxed mb-2">{al.detail}</p>
+                          <p className="text-sm text-foreground/90 leading-relaxed mb-2">
+                            {al.detail}
+                          </p>
 
                           <div className="flex flex-wrap items-center justify-between pt-2 border-t border-border/50 text-[11px]">
                             <div className="font-mono text-foreground/80">
@@ -997,9 +1093,7 @@ function Index() {
 
                     {/* Resumo Executivo */}
                     <div className="rounded-md border p-3.5 bg-background space-y-1">
-                      <div className="font-bold text-foreground text-base">
-                        Resumo da Avaliação
-                      </div>
+                      <div className="font-bold text-foreground text-base">Resumo da Avaliação</div>
                       <p className="text-sm text-foreground/90 leading-relaxed font-normal">
                         {aiResult.analysis.summary}
                       </p>
@@ -1063,10 +1157,11 @@ function Index() {
           {/* Rodapé Honesto de Fontes */}
           <footer className="pt-2 text-[11px] text-muted-foreground border-t space-y-1">
             <p>
-              <strong>Território Vivo (MVP Hackathon ONU):</strong> Base cartográfica e imagens
-              orbitais reais fornecidas por Esri World Imagery. As séries temporais de cobertura e
-              os registros cadastrais (CAR, PRODES, IBAMA, MTE, SIGEF) são demonstrativos até a
-              conexão com as APIs oficiais do SICAR, TerraBrasilis e MapBiomas.
+              <strong>Território Vivo (MVP Hackathon ONU):</strong> As imagens de satélite são reais
+              e mudam com o ano (Esri World Imagery Wayback a partir de 2014; Landsat/USGS via
+              Microsoft Planetary Computer antes disso). As séries temporais de cobertura e os
+              registros cadastrais (CAR, PRODES, IBAMA, MTE, SIGEF) são demonstrativos até a conexão
+              com as APIs oficiais do SICAR, TerraBrasilis e MapBiomas.
             </p>
           </footer>
         </section>
