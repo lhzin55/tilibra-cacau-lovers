@@ -153,22 +153,29 @@ type StacItem = {
   properties?: { datetime?: string; platform?: string; "eo:cloud_cover"?: number };
 };
 
-export function buildLandsatFilter(coords: [number, number][], year: number, maxCloud: number) {
-  return {
-    op: "and",
-    args: [
-      { op: "s_intersects", args: [{ property: "geometry" }, toGeoJsonPolygon(coords)] },
-      {
-        op: "anyinteracts",
-        args: [
-          { property: "datetime" },
-          { interval: [`${year}-01-01T00:00:00Z`, `${year}-12-31T23:59:59Z`] },
-        ],
-      },
-      { op: "=", args: [{ property: "collection" }, LANDSAT_COLLECTION] },
-      { op: "<", args: [{ property: "eo:cloud_cover" }, maxCloud] },
-    ],
-  };
+export function buildLandsatFilter(
+  coords: [number, number][],
+  year: number,
+  maxCloud: number,
+  excludeLandsat7 = false,
+) {
+  const args: { op: string; args: unknown[] }[] = [
+    { op: "s_intersects", args: [{ property: "geometry" }, toGeoJsonPolygon(coords)] },
+    {
+      op: "anyinteracts",
+      args: [
+        { property: "datetime" },
+        { interval: [`${year}-01-01T00:00:00Z`, `${year}-12-31T23:59:59Z`] },
+      ],
+    },
+    { op: "=", args: [{ property: "collection" }, LANDSAT_COLLECTION] },
+    { op: "<", args: [{ property: "eo:cloud_cover" }, maxCloud] },
+  ];
+  // Landsat 7 passou a ter lacunas sistemáticas após maio de 2003 (SLC-off).
+  if (excludeLandsat7) {
+    args.push({ op: "<>", args: [{ property: "platform" }, "landsat-7"] });
+  }
+  return { op: "and", args };
 }
 
 const SORT_LEAST_CLOUDY = [{ field: "eo:cloud_cover", direction: "asc" }];
@@ -200,20 +207,28 @@ async function resolveLandsat(
   let best: StacItem | undefined;
   let cloudLimit = 0;
   let filter: ReturnType<typeof buildLandsatFilter> | undefined;
-  for (const maxCloud of CLOUD_STEPS) {
-    const candidate = buildLandsatFilter(coords, year, maxCloud);
-    const found = (await post(`${PC_API}/stac/v1/search`, {
-      "filter-lang": "cql2-json",
-      filter: candidate,
-      sortby: SORT_LEAST_CLOUDY,
-      limit: 1,
-    })) as { features?: StacItem[] };
-    if (found.features && found.features.length > 0) {
-      best = found.features[0];
-      cloudLimit = maxCloud;
-      filter = candidate;
-      break;
+  let usedLandsat7Fallback = false;
+  // Prefere Landsat 5/8/9 após 2003. Só aceita Landsat 7 com suas lacunas
+  // se não houver cenas de outras plataformas naquele ano e local.
+  const passes = year >= 2003 ? [true, false] : [false];
+  for (const excludeLandsat7 of passes) {
+    for (const maxCloud of CLOUD_STEPS) {
+      const candidate = buildLandsatFilter(coords, year, maxCloud, excludeLandsat7);
+      const found = (await post(`${PC_API}/stac/v1/search`, {
+        "filter-lang": "cql2-json",
+        filter: candidate,
+        sortby: SORT_LEAST_CLOUDY,
+        limit: 1,
+      })) as { features?: StacItem[] };
+      if (found.features && found.features.length > 0) {
+        best = found.features[0];
+        cloudLimit = maxCloud;
+        filter = candidate;
+        usedLandsat7Fallback = year >= 2003 && !excludeLandsat7;
+        break;
+      }
     }
+    if (best) break;
   }
   if (!best || !filter) {
     return {
@@ -272,6 +287,9 @@ async function resolveLandsat(
         : "Cena principal sem data informada.",
       cloudLimit > 30
         ? `Sem cenas com menos de 30% de nuvens em ${year}; foram aceitas cenas mais nubladas.`
+        : "",
+      usedLandsat7Fallback && p.platform === "landsat-7"
+        ? "Landsat 7 após 2003: esta é a única fonte encontrada e pode apresentar faixas sem dados (falha do corretor de varredura)."
         : "",
       "Resolução de 30 m por pixel: dá para ver desmatamento, estradas e grandes áreas abertas, mas não construções individuais.",
     ].filter(Boolean),

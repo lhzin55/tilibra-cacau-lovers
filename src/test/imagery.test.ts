@@ -32,7 +32,13 @@ const waybackCfg = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 /** fetch falso que simula Wayback + Planetary Computer. */
-function fakeNetwork(opts: { waybackDown?: boolean; features?: Record<number, unknown[]> } = {}) {
+function fakeNetwork(
+  opts: {
+    waybackDown?: boolean;
+    features?: Record<number, unknown[]>;
+    featuresNoLandsat7?: Record<number, unknown[]>;
+  } = {},
+) {
   type Body = { filter: { args: { op: string; args: unknown[] }[] }; [k: string]: unknown };
   const calls: { url: string; body?: Body | undefined }[] = [];
   const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -43,7 +49,13 @@ function fakeNetwork(opts: { waybackDown?: boolean; features?: Record<number, un
       return opts.waybackDown ? new Response("x", { status: 503 }) : json(waybackCfg);
     if (url === `${PC_API}/stac/v1/search`) {
       const maxCloud = body!.filter.args.find((a) => a.op === "<")!.args[1] as number;
-      const feats = opts.features?.[maxCloud] ?? [];
+      const excludesLandsat7 = body!.filter.args.some(
+        (a) => a.op === "<>" && a.args[1] === "landsat-7",
+      );
+      const feats =
+        excludesLandsat7 && opts.featuresNoLandsat7 !== undefined
+          ? (opts.featuresNoLandsat7[maxCloud] ?? [])
+          : (opts.features?.[maxCloud] ?? []);
       return json({ features: feats });
     }
     if (url === `${PC_API}/data/v1/mosaic/register`)
@@ -119,6 +131,44 @@ describe("Landsat (Planetary Computer)", () => {
     expect(tj.url).toContain("color_formula=gamma+RGB+2.7");
     expect(tj.url).toContain(`collection=${LANDSAT_COLLECTION}`);
     expect(tj.url).not.toContain("infrared");
+  });
+
+  it("em 2010 prioriza Landsat 5 sem as lacunas do Landsat 7", async () => {
+    const net = fakeNetwork({
+      featuresNoLandsat7: { 30: [scene(14, "2010-07-12T00:00:00Z")] },
+      features: {
+        30: [{ properties: { platform: "landsat-7", datetime: "2010-07-25T00:00:00Z" } }],
+      },
+    });
+    const r = await resolveImagery({ coords, year: 2010, fetchImpl: net.impl });
+    expect(r.ok && r.caption).toMatch(/Landsat 5/);
+    const search = net.calls.find((c) => c.url.endsWith("/stac/v1/search"))!;
+    expect(JSON.stringify(search.body!.filter)).toContain('"op":"<>"');
+    const register = net.calls.find((c) => c.url.endsWith("/data/v1/mosaic/register"))!;
+    expect(JSON.stringify(register.body!.filter)).toContain('"landsat-7"');
+  });
+
+  it("em 2012 admite Landsat 7 somente como fallback, com aviso sobre faixas", async () => {
+    const net = fakeNetwork({
+      featuresNoLandsat7: {},
+      features: {
+        30: [
+          {
+            properties: {
+              platform: "landsat-7",
+              datetime: "2012-07-25T00:00:00Z",
+              "eo:cloud_cover": 8,
+            },
+          },
+        ],
+      },
+    });
+    const r = await resolveImagery({ coords, year: 2012, fetchImpl: net.impl });
+    expect(r.ok && r.caption).toMatch(/Landsat 7/);
+    expect(r.ok && r.details.join(" ")).toMatch(/faixas sem dados/);
+    expect(net.calls.filter((c) => c.url.endsWith("/stac/v1/search"))).toHaveLength(
+      CLOUD_STEPS.length + 1,
+    );
   });
 
   it("filtra por ano, coleção, interseção e nuvens, em GeoJSON lng/lat fechado", async () => {

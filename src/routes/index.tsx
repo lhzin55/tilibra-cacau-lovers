@@ -61,7 +61,15 @@ const STROKE: Record<Cls, string> = {
   urban: "stroke-urban",
 };
 
-function CoverGrid({ mix, seed }: { mix: Record<Cls, number>; seed: number }) {
+function CoverGrid({
+  mix,
+  seed,
+  opacity,
+}: {
+  mix: Record<Cls, number>;
+  seed: number;
+  opacity: number;
+}) {
   const n = 28;
   const cells = useMemo(() => grid(mix, seed, n), [mix, seed]);
   return (
@@ -69,6 +77,7 @@ function CoverGrid({ mix, seed }: { mix: Record<Cls, number>; seed: number }) {
       viewBox={`0 0 ${n} ${n}`}
       className="block aspect-square w-full rounded-md shadow-inner"
       shapeRendering="crispEdges"
+      style={{ opacity }}
     >
       {cells.map((c, i) => (
         <rect key={i} x={i % n} y={Math.floor(i / n)} width={1} height={1} className={FILL[c]} />
@@ -169,7 +178,8 @@ function Index() {
 
   const a = mixAt(area, validFrom);
   const b = mixAt(area, validTo);
-  const now = mixAt(area, cursor);
+  // Uma referência estável evita recriar 1600 células em cada movimento da transparência.
+  const now = useMemo(() => mixAt(area, cursor), [area, cursor]);
 
   const lossPct = forestChangePct(area, validFrom, validTo);
   const evaluation = useMemo(
@@ -488,7 +498,7 @@ function Index() {
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
-                    title="Classes de cobertura SIMULADAS (modelo), sem imagem real"
+                    title="Cobertura SIMULADA no entorno, sobre a imagem real; ajuste a transparência no painel"
                   >
                     🌿 Cobertura (simulada)
                   </button>
@@ -665,34 +675,40 @@ function Index() {
                 )}
 
                 {/* Controle de Opacidade do Overlay no Satélite */}
-                {viewMode === "hybrid" && (
+                {viewMode !== "satellite" && (
                   <div className="mt-3 p-2.5 rounded bg-muted/30 border space-y-1">
                     <div className="flex justify-between text-[11px]">
                       <span className="text-muted-foreground">
                         Transparência da cobertura simulada:
                       </span>
-                      <span className="font-mono font-medium">{Math.round(opacity * 100)}%</span>
+                      <span className="font-mono font-medium">
+                        {Math.round((1 - opacity) * 100)}%
+                      </span>
                     </div>
                     <input
                       type="range"
-                      min={0.1}
-                      max={1.0}
-                      step={0.05}
-                      value={opacity}
-                      onChange={(e) => setOpacity(+e.target.value)}
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round((1 - opacity) * 100)}
+                      onChange={(e) => setOpacity(1 - Number(e.target.value) / 100)}
+                      aria-label="Transparência da cobertura simulada"
                       className="w-full accent-primary cursor-pointer"
                     />
+                    <p className="text-[10px] text-muted-foreground">
+                      0% = cobertura sólida · 100% = imagem sem cobertura
+                    </p>
                   </div>
                 )}
 
                 {/* Lente de Amostragem Espectral (Minigrid demonstrativo) */}
                 <div className="mt-3 flex items-center gap-3 p-2 rounded bg-muted/20 border">
                   <div className="w-16 h-16 shrink-0">
-                    <CoverGrid mix={now} seed={area.seed} />
+                    <CoverGrid mix={now} seed={area.seed} opacity={opacity} />
                   </div>
                   <div className="text-[11px] text-muted-foreground leading-relaxed">
-                    Amostra ilustrativa da cobertura simulada do ano (modelo), usada nos modos de
-                    cobertura do mapa.
+                    Amostra ilustrativa da cobertura simulada do ano (modelo). A miniatura
+                    acompanha a transparência definida acima.
                   </div>
                 </div>
               </div>

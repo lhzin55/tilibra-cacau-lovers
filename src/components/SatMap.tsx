@@ -9,7 +9,7 @@ import type { Area, Cls } from "@/lib/types";
  * Modos de visualização:
  *  - "satellite": imagem de satélite REAL do ano escolhido, sem nada por cima.
  *  - "hybrid": imagem real + cobertura SIMULADA recortada no polígono da área.
- *  - "thematic": apenas as classes de cobertura SIMULADAS sobre a região.
+ *  - "thematic": cobertura SIMULADA no entorno, com transparência ajustável.
  */
 export type ViewMode = "hybrid" | "thematic" | "satellite";
 
@@ -58,6 +58,9 @@ export default function SatMap({
   const overlayRef = useRef<ImageOverlay | null>(null);
   const onErrorRef = useRef(onImageryError);
   onErrorRef.current = onImageryError;
+  // Mantém a opacidade atual sem redesenhar a camada durante o arraste.
+  const opacityRef = useRef(opacity);
+  opacityRef.current = opacity;
   const [ready, setReady] = useState(false);
 
   // Inicializa o mapa Leaflet (uma vez)
@@ -66,6 +69,10 @@ export default function SatMap({
     import("leaflet").then((L) => {
       if (cancelled || !el.current || mapRef.current) return;
       const map = L.map(el.current, { zoomControl: true, attributionControl: true });
+      // Camada de cobertura sempre abaixo do contorno (z=400) e acima dos tiles (z=200).
+      const coverPane = map.createPane("simulated-cover-pane");
+      coverPane.style.zIndex = "350";
+      coverPane.style.pointerEvents = "none";
       polygons.forEach((p) => {
         const layer = L.polygon(p.coords, { weight: 2.5, fillOpacity: 0.02 }).addTo(map);
         layer.on("click", () => onSelect(p.id));
@@ -85,6 +92,28 @@ export default function SatMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Leaflet precisa recalcular o tamanho depois que o grid responsivo muda.
+  // Sem isso, o mapa pode desenhar tiles deslocados até atualizar a página.
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = el.current;
+    if (!ready || !map || !container) return;
+    let frame = 0;
+    const updateSize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (mapRef.current === map) map.invalidateSize({ pan: false, animate: false });
+      });
+    };
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(container);
+    updateSize();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [ready]);
 
   // Estilo dos polígonos e enquadramento ao trocar de área
   useEffect(() => {
@@ -106,10 +135,11 @@ export default function SatMap({
   // imagem de outro ano sob a legenda do ano atual.
   useEffect(() => {
     const map = mapRef.current;
-    if (!ready || !map || !imagery) return;
+    if (!ready || !map) return;
+    // Remove também durante o carregamento: nunca deixa imagens do ano anterior.
     tileRef.current?.remove();
     tileRef.current = null;
-    if (!imagery.ok) return;
+    if (!imagery?.ok) return;
 
     let cancelled = false;
     import("leaflet").then((L) => {
@@ -126,6 +156,7 @@ export default function SatMap({
         loaded++;
       });
       layer.on("tileerror", () => {
+        if (tileRef.current !== layer) return;
         errors++;
         if (!warned && loaded === 0 && errors >= 4) {
           warned = true;
@@ -134,8 +165,8 @@ export default function SatMap({
           );
         }
       });
-      layer.addTo(map);
       tileRef.current = layer;
+      layer.addTo(map);
     });
     return () => {
       cancelled = true;
@@ -207,7 +238,8 @@ export default function SatMap({
         [regMaxLat, regMaxLng],
       ]);
       const overlay = L.imageOverlay(canvas.toDataURL("image/png"), bounds, {
-        opacity: viewMode === "thematic" ? 0.92 : opacity,
+        pane: "simulated-cover-pane",
+        opacity: opacityRef.current,
         interactive: false,
       });
       overlay.addTo(map);
@@ -216,7 +248,12 @@ export default function SatMap({
     return () => {
       cancelled = true;
     };
-  }, [ready, area, mix, opacity, viewMode]);
+  }, [ready, area, mix, viewMode]);
+
+  // Trocar a transparência nunca deve gerar outro canvas nem trocar a imagem base.
+  useEffect(() => {
+    overlayRef.current?.setOpacity(opacity);
+  }, [ready, opacity]);
 
   return <div ref={el} className="h-full min-h-[360px] w-full bg-muted" />;
 }
