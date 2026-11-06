@@ -39,6 +39,7 @@ export function safePdfText(value: string): string {
     .replace(/\u2022/g, "-")
     .replace(/\u00a0/g, " ")
     .replace(/[\u200b-\u200d\ufeff]/g, "")
+    // eslint-disable-next-line no-control-regex
     .replace(/[^\x09\x0a\x20-\x7e\xa0-\xff]/g, "");
 }
 
