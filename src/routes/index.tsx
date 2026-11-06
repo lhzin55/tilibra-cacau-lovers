@@ -301,7 +301,7 @@ function Index() {
       if (res.provider === "regras") {
         setAiReport({
           key,
-          result: { ...preliminaryReport, notice: res.notice ?? preliminaryReport.notice },
+          result: { ...preliminaryReport, notice: res.notice ?? preliminaryReport.notice ?? "IA indisponível; exibindo regras." },
         });
       } else {
         aiCache.set(key, res);
