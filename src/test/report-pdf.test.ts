@@ -24,7 +24,7 @@ describe("exportação de relatório em PDF", () => {
   it("gera um arquivo PDF válido com prévia por regras, sem usar o navegador", () => {
     const doc = createReportPdf(sample());
     expect(doc.output().slice(0, 8)).toMatch(/^%PDF-/);
-    expect(doc.internal.getNumberOfPages()).toBeGreaterThanOrEqual(1);
+    expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
     expect(doc.output().length).toBeGreaterThan(1500);
   });
 
@@ -43,7 +43,7 @@ describe("exportação de relatório em PDF", () => {
       },
     };
     const doc = createReportPdf(input);
-    expect(doc.internal.getNumberOfPages()).toBeGreaterThan(1);
+    expect(doc.getNumberOfPages()).toBeGreaterThan(1);
   });
 
   it("normaliza símbolos que não existem nas fontes padrão do PDF", () => {
