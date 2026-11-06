@@ -162,3 +162,113 @@
     letter-spacing: -0.02em;
   }
 }
+
+/* A exportação usa a impressão nativa do navegador: selecionar "Salvar como PDF". */
+.report-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 17mm 16mm;
+  }
+
+  html, body, main {
+    background: #fff !important;
+    color: #202b25 !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 10pt !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  main > header,
+  main > div.grid {
+    display: none !important;
+  }
+
+  .report-print-only {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #202b25 !important;
+    line-height: 1.48;
+  }
+
+  .report-print-header {
+    padding-bottom: 13px;
+    margin-bottom: 16px;
+    border-bottom: 3px solid #194a32;
+  }
+
+  .report-print-header h1 {
+    margin: 0;
+    color: #194a32;
+    font-size: 22pt;
+    font-weight: 700;
+  }
+
+  .report-print-header h2 {
+    margin: 4px 0;
+    font-size: 12pt;
+    font-weight: 600;
+  }
+
+  .report-print-header p {
+    font-size: 9pt;
+    color: #52675a;
+  }
+
+  .report-print-meta {
+    background: #f0f5f0;
+    padding: 9px 12px;
+    margin: 12px 0 18px;
+    border: 1px solid #d8e7db;
+  }
+
+  .report-print-meta p {
+    margin: 3px 0;
+  }
+
+  .report-print-only h3 {
+    color: #194a32;
+    font-size: 12pt;
+    font-weight: 700;
+    border-bottom: 1px solid #d8e7db;
+    margin: 16px 0 7px;
+    padding-bottom: 4px;
+    break-after: avoid;
+  }
+
+  .report-print-only p {
+    margin: 6px 0;
+    overflow-wrap: break-word;
+  }
+
+  .report-print-only ul {
+    margin: 7px 0 12px;
+    padding-left: 20px;
+  }
+
+  .report-print-only li {
+    margin-bottom: 7px;
+    break-inside: avoid;
+    overflow-wrap: break-word;
+  }
+
+  .report-print-only small {
+    display: inline;
+    color: #536457;
+  }
+
+  .report-print-warning {
+    margin-top: 18px !important;
+    padding: 9px 12px;
+    border: 1px solid #b68e2f;
+    background: #fff9e8;
+    font-size: 9pt;
+    break-inside: avoid;
+  }
+}
