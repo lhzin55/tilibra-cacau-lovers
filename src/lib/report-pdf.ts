@@ -52,9 +52,9 @@ export function createReportPdf(input: ReportPdfInput): jsPDF {
     compress: false,
   });
   doc.setProperties({
-    title: "Forest Trace IA - Relatório",
+    title: "Forest Trace AI - Relatório",
     subject: "Relatório de análise territorial e ambiental (demonstração)",
-    author: "Forest Trace IA",
+    author: "Forest Trace AI",
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -138,7 +138,7 @@ export function createReportPdf(input: ReportPdfInput): jsPDF {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(19);
   doc.setTextColor(...GREEN);
-  doc.text("Forest Trace IA", MARGIN, 25);
+  doc.text("Forest Trace AI", MARGIN, 25);
   doc.setFontSize(12);
   doc.text("Relatório de análise territorial e ambiental", MARGIN, 34);
   doc.setFont("helvetica", "normal");
