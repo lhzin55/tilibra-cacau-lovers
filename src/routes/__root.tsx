@@ -74,13 +74,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Território Vivo — Verificação de áreas na Amazônia" },
+      { title: "Forest Trace IA — Verificação de áreas na Amazônia" },
       {
         name: "description",
         content:
           "Verificação do histórico ambiental e de posse de áreas na Amazônia antes de comprar ou contratar",
       },
-      { property: "og:title", content: "Território Vivo" },
+      { property: "og:title", content: "Forest Trace IA" },
       {
         property: "og:description",
         content:
